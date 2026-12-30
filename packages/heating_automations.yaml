@@ -1,0 +1,965 @@
+# Everything that is not boiler safety: applying targets, feeding thermometers to valves, latches and boosts.
+automation:
+- id: heating_apply_office_target
+  alias: Heating apply office target
+  description: Sends the office target to its radiator valve on every change and again every 15 minutes,
+    and logs it.
+  mode: queued
+  max: 3
+  triggers:
+  - entity_id: sensor.heating_office_shadow_target
+    id: target
+    trigger: state
+  - entity_id: input_boolean.heating_office_live
+    id: live
+    to: 'on'
+    trigger: state
+  - entity_id: input_boolean.heating_automation_enabled
+    id: master
+    to: 'on'
+    trigger: state
+  - id: reassert
+    minutes: /15
+    trigger: time_pattern
+  - event: start
+    id: start
+    trigger: homeassistant
+  conditions:
+  - condition: state
+    entity_id: input_boolean.heating_automation_enabled
+    state: 'on'
+  - condition: state
+    entity_id: input_boolean.heating_office_live
+    state: 'on'
+  - condition: not
+    conditions:
+    - condition: state
+      entity_id: sensor.heating_office_shadow_target
+      state:
+      - unknown
+      - unavailable
+  actions:
+  - variables:
+      current_set: '{{ state_attr(''climate.office_radiator'', ''temperature'') | float(0) }}'
+      target: '{{ states(''sensor.heating_office_shadow_target'') | float }}'
+      trv: climate.office_radiator
+  - if:
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: climate.office_radiator
+        state: heat
+    then:
+    - action: climate.set_hvac_mode
+      data:
+        hvac_mode: heat
+      target:
+        entity_id: climate.office_radiator
+  - if:
+    - condition: template
+      value_template: '{{ (target - current_set) | abs >= 0.25 }}'
+    then:
+    - action: climate.set_temperature
+      data:
+        temperature: '{{ target }}'
+      target:
+        entity_id: climate.office_radiator
+    - action: script.heating_log_decision
+      data:
+        event: target
+        from_value: '{{ current_set }}'
+        mode_name: '{{ states(''sensor.heating_office_mode'') }}'
+        reason: '{{ trigger.id if trigger is defined else ''manual run'' }}'
+        room: office
+        room_temp: '{{ states(''sensor.office_temperature'') }}'
+        to_value: '{{ target }}'
+    - wait_template: '{{ (state_attr(''climate.office_radiator'', ''temperature'') | float(0) - target)
+        | abs < 0.25 }}'
+      timeout:
+        seconds: 20
+      continue_on_timeout: true
+      note: Hold this run until the device reports the new setpoint, so a queued run in the same second
+        (target change plus 15-minute reassert) sees it and does not resend or log a duplicate.
+- id: heating_apply_bedroom_target
+  alias: Heating apply bedroom target
+  description: Sends the bedroom target to its radiator valve on every change and again every 15 minutes,
+    and logs it.
+  mode: queued
+  max: 3
+  triggers:
+  - entity_id: sensor.heating_bedroom_shadow_target
+    id: target
+    trigger: state
+  - entity_id: input_boolean.heating_bedroom_live
+    id: live
+    to: 'on'
+    trigger: state
+  - entity_id: input_boolean.heating_automation_enabled
+    id: master
+    to: 'on'
+    trigger: state
+  - id: reassert
+    minutes: /15
+    trigger: time_pattern
+  - event: start
+    id: start
+    trigger: homeassistant
+  conditions:
+  - condition: state
+    entity_id: input_boolean.heating_automation_enabled
+    state: 'on'
+  - condition: state
+    entity_id: input_boolean.heating_bedroom_live
+    state: 'on'
+  - condition: not
+    conditions:
+    - condition: state
+      entity_id: sensor.heating_bedroom_shadow_target
+      state:
+      - unknown
+      - unavailable
+  actions:
+  - variables:
+      current_set: '{{ state_attr(''climate.bedroom_radiator'', ''temperature'') | float(0) }}'
+      target: '{{ states(''sensor.heating_bedroom_shadow_target'') | float }}'
+  - if:
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: climate.bedroom_radiator
+        state: heat
+    then:
+    - action: climate.set_hvac_mode
+      data:
+        hvac_mode: heat
+      target:
+        entity_id: climate.bedroom_radiator
+  - if:
+    - condition: template
+      value_template: '{{ (target - current_set) | abs >= 0.25 }}'
+    then:
+    - action: climate.set_temperature
+      data:
+        temperature: '{{ target }}'
+      target:
+        entity_id: climate.bedroom_radiator
+    - action: script.heating_log_decision
+      data:
+        event: target
+        from_value: '{{ current_set }}'
+        mode_name: '{{ states(''sensor.heating_bedroom_mode'') }}'
+        reason: '{{ trigger.id if trigger is defined else ''manual run'' }}'
+        room: bedroom
+        room_temp: '{{ states(''sensor.bedroom_temperature'') }}'
+        to_value: '{{ target }}'
+    - wait_template: '{{ (state_attr(''climate.bedroom_radiator'', ''temperature'') | float(0) - target)
+        | abs < 0.25 }}'
+      timeout:
+        seconds: 20
+      continue_on_timeout: true
+      note: Hold this run until the device reports the new setpoint, so a queued run in the same second
+        (target change plus 15-minute reassert) sees it and does not resend or log a duplicate.
+- id: heating_apply_bathroom_target
+  alias: Heating apply bathroom target
+  description: Sends the bathroom target to its radiator valve on every change and again every 15 minutes,
+    and logs it.
+  mode: queued
+  max: 3
+  triggers:
+  - entity_id: sensor.heating_bathroom_shadow_target
+    id: target
+    trigger: state
+  - entity_id: input_boolean.heating_bathroom_live
+    id: live
+    to: 'on'
+    trigger: state
+  - entity_id: input_boolean.heating_automation_enabled
+    id: master
+    to: 'on'
+    trigger: state
+  - id: reassert
+    minutes: /15
+    trigger: time_pattern
+  - event: start
+    id: start
+    trigger: homeassistant
+  conditions:
+  - condition: state
+    entity_id: input_boolean.heating_automation_enabled
+    state: 'on'
+  - condition: state
+    entity_id: input_boolean.heating_bathroom_live
+    state: 'on'
+  - condition: not
+    conditions:
+    - condition: state
+      entity_id: sensor.heating_bathroom_shadow_target
+      state:
+      - unknown
+      - unavailable
+  actions:
+  - variables:
+      current_set: '{{ state_attr(''climate.bathroom_radiator'', ''temperature'') | float(0) }}'
+      target: '{{ states(''sensor.heating_bathroom_shadow_target'') | float }}'
+  - if:
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: climate.bathroom_radiator
+        state: heat
+    then:
+    - action: climate.set_hvac_mode
+      data:
+        hvac_mode: heat
+      target:
+        entity_id: climate.bathroom_radiator
+  - if:
+    - condition: template
+      value_template: '{{ (target - current_set) | abs >= 0.25 }}'
+    then:
+    - action: climate.set_temperature
+      data:
+        temperature: '{{ target }}'
+      target:
+        entity_id: climate.bathroom_radiator
+    - action: script.heating_log_decision
+      data:
+        event: target
+        from_value: '{{ current_set }}'
+        mode_name: '{{ states(''sensor.heating_bathroom_mode'') }}'
+        reason: '{{ trigger.id if trigger is defined else ''manual run'' }}'
+        room: bathroom
+        room_temp: '{{ states(''sensor.bathroom_temperature'') }}'
+        to_value: '{{ target }}'
+    - wait_template: '{{ (state_attr(''climate.bathroom_radiator'', ''temperature'') | float(0) - target)
+        | abs < 0.25 }}'
+      timeout:
+        seconds: 20
+      continue_on_timeout: true
+      note: Hold this run until the device reports the new setpoint, so a queued run in the same second
+        (target change plus 15-minute reassert) sees it and does not resend or log a duplicate.
+- id: heating_apply_lounge_target
+  alias: Heating apply lounge target
+  description: Sends the lounge target to the floor-heating thermostat on every change and again every
+    15 minutes, and logs it.
+  mode: queued
+  max: 3
+  triggers:
+  - entity_id: sensor.heating_lounge_shadow_target
+    id: target
+    trigger: state
+  - entity_id: input_boolean.heating_lounge_live
+    id: live
+    to: 'on'
+    trigger: state
+  - entity_id: input_boolean.heating_automation_enabled
+    id: master
+    to: 'on'
+    trigger: state
+  - id: reassert
+    minutes: /15
+    trigger: time_pattern
+  - event: start
+    id: start
+    trigger: homeassistant
+  conditions:
+  - condition: state
+    entity_id: input_boolean.heating_automation_enabled
+    state: 'on'
+  - condition: state
+    entity_id: input_boolean.heating_lounge_live
+    state: 'on'
+  - condition: not
+    conditions:
+    - condition: state
+      entity_id: sensor.heating_lounge_shadow_target
+      state:
+      - unknown
+      - unavailable
+  actions:
+  - variables:
+      current_set: '{{ state_attr(''climate.lounge_floor'', ''temperature'') | float(0) }}'
+      target: '{{ states(''sensor.heating_lounge_shadow_target'') | float }}'
+  - if:
+    - condition: template
+      value_template: '{{ (target - current_set) | abs >= 0.25 }}'
+    then:
+    - action: climate.set_temperature
+      data:
+        temperature: '{{ target }}'
+      target:
+        entity_id: climate.lounge_floor
+    - action: script.heating_log_decision
+      data:
+        event: target
+        from_value: '{{ current_set }}'
+        mode_name: '{{ states(''sensor.heating_lounge_mode'') }}'
+        reason: '{{ trigger.id if trigger is defined else ''manual run'' }}'
+        room: lounge
+        room_temp: '{{ state_attr(''climate.lounge_floor'', ''current_temperature'') }}'
+        to_value: '{{ target }}'
+    - wait_template: '{{ (state_attr(''climate.lounge_floor'', ''temperature'') | float(0) - target) |
+        abs < 0.25 }}'
+      timeout:
+        seconds: 20
+      continue_on_timeout: true
+      note: Hold this run until the device reports the new setpoint, so a queued run in the same second
+        (target change plus 15-minute reassert) sees it and does not resend or log a duplicate.
+- id: heating_sync_office_thermometer
+  alias: Heating sync office thermometer
+  description: Feeds the office thermometer to the radiator valve on every change, plus a 15-minute heartbeat.
+  mode: queued
+  max: 3
+  triggers:
+  - entity_id: sensor.office_temperature
+    not_to:
+    - unavailable
+    - unknown
+    trigger: state
+  - minutes: /15
+    trigger: time_pattern
+  conditions:
+  - above: 4
+    condition: numeric_state
+    entity_id: sensor.office_temperature
+  actions:
+  - action: number.set_value
+    data:
+      value: '{{ states(''sensor.office_temperature'') | float }}'
+    target:
+      entity_id: number.office_radiator_external_temperature_input
+- id: heating_sync_bedroom_thermometer
+  alias: Heating sync bedroom thermometer
+  description: Feeds the bedroom thermometer to the radiator valve on every change, plus a 15-minute heartbeat.
+  mode: queued
+  max: 3
+  triggers:
+  - entity_id: sensor.bedroom_temperature
+    not_to:
+    - unavailable
+    - unknown
+    trigger: state
+  - minutes: /15
+    trigger: time_pattern
+  conditions:
+  - above: 4
+    condition: numeric_state
+    entity_id: sensor.bedroom_temperature
+  actions:
+  - action: number.set_value
+    data:
+      value: '{{ states(''sensor.bedroom_temperature'') | float }}'
+    target:
+      entity_id: number.bedroom_radiator_external_temperature_input
+- id: heating_sync_bathroom_thermometer
+  alias: Heating sync bathroom thermometer
+  description: Feeds the bathroom thermometer to the radiator valve on every change, plus a 15-minute
+    heartbeat.
+  mode: queued
+  max: 3
+  triggers:
+  - entity_id: sensor.bathroom_temperature
+    not_to:
+    - unavailable
+    - unknown
+    trigger: state
+  - minutes: /15
+    trigger: time_pattern
+  conditions:
+  - above: 4
+    condition: numeric_state
+    entity_id: sensor.bathroom_temperature
+  actions:
+  - action: number.set_value
+    data:
+      value: '{{ states(''sensor.bathroom_temperature'') | float }}'
+    target:
+      entity_id: number.bathroom_radiator_external_temperature_input
+- id: heating_manual_hold_detect
+  alias: Heating manual hold detect
+  description: Keeps a manually set temperature until the room's next mode change. A change only counts
+    as manual if no automation is behind it, it differs from both targets, and the room's target has not
+    changed in the last 90 seconds.
+  mode: queued
+  max: 10
+  triggers:
+  - attribute: temperature
+    entity_id: climate.lounge_floor
+    id: set_lounge
+    trigger: state
+  - attribute: temperature
+    entity_id: climate.office_radiator
+    id: set_office
+    trigger: state
+  - attribute: temperature
+    entity_id: climate.bedroom_radiator
+    id: set_bedroom
+    trigger: state
+  - attribute: temperature
+    entity_id: climate.bathroom_radiator
+    id: set_bathroom
+    trigger: state
+  - entity_id: sensor.heating_lounge_mode
+    id: mode_lounge
+    not_from:
+    - unavailable
+    - unknown
+    not_to:
+    - unavailable
+    - unknown
+    trigger: state
+  - entity_id: sensor.heating_office_mode
+    id: mode_office
+    not_from:
+    - unavailable
+    - unknown
+    not_to:
+    - unavailable
+    - unknown
+    trigger: state
+  - entity_id: sensor.heating_bedroom_mode
+    id: mode_bedroom
+    not_from:
+    - unavailable
+    - unknown
+    not_to:
+    - unavailable
+    - unknown
+    trigger: state
+  - entity_id: sensor.heating_bathroom_mode
+    id: mode_bathroom
+    not_from:
+    - unavailable
+    - unknown
+    not_to:
+    - unavailable
+    - unknown
+    trigger: state
+  actions:
+  - variables:
+      hold: input_boolean.heating_{{ trigger.id.split('_')[1] }}_manual_hold
+      kind: '{{ trigger.id.split(''_'')[0] }}'
+      room: '{{ trigger.id.split(''_'')[1] }}'
+  - choose:
+    - conditions:
+      - condition: template
+        value_template: '{{ kind == ''mode'' and is_state(hold, ''on'') }}'
+      sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: '{{ hold }}'
+      - action: logbook.log
+        data:
+          entity_id: '{{ hold }}'
+          message: '{{ room }} hold cleared: mode changed to {{ trigger.to_state.state }}'
+          name: Heating manual hold
+    - conditions:
+      - condition: template
+        value_template: >-
+          {% if kind != 'set' %}false{% else %}{% set new = trigger.to_state.attributes.get('temperature')
+          | float(none) if trigger.to_state is not none else none %}{% set old = trigger.from_state.attributes.get('temperature')
+          | float(none) if trigger.from_state is not none else none %}{% set tgt = states('sensor.heating_'
+          ~ room ~ '_intended_target') | float(none) %}{% set sh = states['sensor.heating_' ~ room ~ '_shadow_target']
+          %}{% set sv = sh.state | float(none) if sh is not none else none %}{{ new is not none and old
+          is not none and new != old and trigger.to_state.context.parent_id is none and tgt is not none
+          and (new - tgt) | abs > 0.25 and sv is not none and (new - sv) | abs > 0.25 and (now() - sh.last_changed).total_seconds()
+          > 90 }}{% endif %}
+      sequence:
+      - action: input_boolean.turn_on
+        target:
+          entity_id: '{{ hold }}'
+      - action: logbook.log
+        data:
+          entity_id: '{{ hold }}'
+          message: >-
+            {{ room }} manually set to {{ trigger.to_state.attributes.temperature }} (intended {{ states('sensor.heating_'
+            ~ room ~ '_intended_target') }}); hold until next mode change
+          name: Heating manual hold
+- id: heating_record_ha_start_time
+  alias: Heating record ha start time
+  description: Stamps when Home Assistant started. After a restart every motion sensor looks as if it
+    has just changed, and the office mode uses this to ignore that.
+  mode: single
+  triggers:
+  - event: start
+    trigger: homeassistant
+  actions:
+  - action: input_datetime.set_datetime
+    data:
+      datetime: '{{ now().strftime(''%Y-%m-%d %H:%M:%S'') }}'
+    target:
+      entity_id: input_datetime.heating_ha_started
+- id: heating_bedroom_pre_bed_decision
+  alias: Heating bedroom pre bed decision
+  description: Decides once, at the pre-bed start, whether it is a cold night (outdoor temperature now)
+    or was a warm day (24-hour average), so a wobbling reading cannot flip the target.
+  mode: single
+  triggers:
+  - at: input_datetime.heating_bedroom_pre_bed_start
+    id: decide
+    trigger: time
+  actions:
+  - else:
+    - action: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.heating_bedroom_cold_night
+    if:
+    - below: input_number.heating_cold_night_threshold
+      condition: numeric_state
+      entity_id: sensor.heating_outdoor_temperature
+    then:
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.heating_bedroom_cold_night
+  - action: script.heating_log_decision
+    data:
+      event: cold_night
+      reason: >-
+        outdoor {{ states('sensor.heating_outdoor_temperature') }}C vs threshold {{ states('input_number.heating_cold_night_threshold')
+        }}C
+      room: bedroom
+      to_value: '{{ states(''input_boolean.heating_bedroom_cold_night'') }}'
+  - alias: 'Warm day: outdoor average over the last 24 hours at or above the threshold'
+    if:
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: sensor.heating_outdoor_average_24h
+        state:
+        - unknown
+        - unavailable
+      - condition: numeric_state
+        entity_id: sensor.heating_outdoor_average_24h
+        below: input_number.heating_warm_day_threshold
+    then:
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.heating_bedroom_warm_day
+    else:
+    - action: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.heating_bedroom_warm_day
+  - action: script.heating_log_decision
+    data:
+      room: bedroom
+      event: warm_day
+      to_value: '{{ states(''input_boolean.heating_bedroom_warm_day'') }}'
+      reason: >-
+        outdoor 24h average {{ states('sensor.heating_outdoor_average_24h') }}C vs threshold {{ states('input_number.heating_warm_day_threshold')
+        }}C
+- id: heating_lounge_early_start_latch
+  alias: Heating lounge early start latch
+  description: Starts the lounge day early when someone is up before the normal time. Cleared at the lounge
+    evening end.
+  mode: queued
+  triggers:
+  - entity_id: binary_sensor.heating_lounge_early_up
+    from: 'off'
+    id: early
+    to: 'on'
+    trigger: state
+  - at: input_datetime.heating_lounge_evening_end
+    id: reset
+    trigger: time
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: early
+      - condition: state
+        entity_id: input_boolean.heating_lounge_early_start
+        state: 'off'
+      sequence:
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.heating_lounge_early_start
+      - action: script.heating_log_decision
+        data:
+          event: early_start
+          from_value: night
+          reason: in lounge 10 min, bedroom empty
+          room: lounge
+          to_value: day
+    - conditions:
+      - condition: trigger
+        id: reset
+      - condition: state
+        entity_id: input_boolean.heating_lounge_early_start
+        state: 'on'
+      sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.heating_lounge_early_start
+- id: heating_bathroom_drying
+  alias: Heating bathroom drying
+  description: 'After a shower (humidity rising fast) the bathroom is heated until it is dry: at least
+    45 minutes, at most 2 hours.'
+  mode: queued
+  max: 5
+  triggers:
+  - above: 1
+    entity_id: sensor.heating_bathroom_humidity_rate
+    id: shower
+    trigger: numeric_state
+  - trigger: state
+    entity_id: binary_sensor.heating_bathroom_dry
+    to: 'on'
+    for:
+      minutes: 10
+    id: dry
+  - id: min_done
+    target:
+      entity_id: timer.heating_bathroom_drying_minimum
+    trigger: timer.finished
+  - id: max_done
+    target:
+      entity_id: timer.heating_bathroom_drying_maximum
+    trigger: timer.finished
+  actions:
+  - choose:
+    - alias: 'Shower detected: start drying'
+      conditions:
+      - condition: trigger
+        id: shower
+      - condition: state
+        entity_id: input_boolean.heating_bathroom_drying
+        state: 'off'
+      - above: 65
+        condition: numeric_state
+        entity_id: sensor.bathroom_humidity
+      sequence:
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.heating_bathroom_drying
+      - action: timer.start
+        target:
+          entity_id: timer.heating_bathroom_drying_minimum
+      - action: timer.start
+        target:
+          entity_id: timer.heating_bathroom_drying_maximum
+      - action: script.heating_log_decision
+        data:
+          event: drying
+          from_value: 'off'
+          reason: 'shower: humidity {{ states(''sensor.bathroom_humidity'') }}%'
+          room: bathroom
+          to_value: 'on'
+    - alias: 'Shower while already drying: restart the clock'
+      conditions:
+      - condition: trigger
+        id: shower
+      - condition: state
+        entity_id: input_boolean.heating_bathroom_drying
+        state: 'on'
+      - condition: numeric_state
+        entity_id: sensor.bathroom_humidity
+        above: 65
+      sequence:
+      - action: timer.start
+        target:
+          entity_id: timer.heating_bathroom_drying_minimum
+      - action: timer.start
+        target:
+          entity_id: timer.heating_bathroom_drying_maximum
+      - action: script.heating_log_decision
+        data:
+          room: bathroom
+          event: drying
+          from_value: 'on'
+          to_value: restart
+          reason: 'new shower: humidity {{ states(''sensor.bathroom_humidity'') }}%, clock restarted'
+    - alias: 'Dry again, minimum time done: stop'
+      conditions:
+      - condition: trigger
+        id: dry
+      - condition: state
+        entity_id: input_boolean.heating_bathroom_drying
+        state: 'on'
+      - condition: state
+        entity_id: timer.heating_bathroom_drying_minimum
+        state: idle
+      sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.heating_bathroom_drying
+      - action: timer.cancel
+        target:
+          entity_id: timer.heating_bathroom_drying_maximum
+      - action: script.heating_log_decision
+        data:
+          event: drying
+          from_value: 'on'
+          reason: 'dry: humidity {{ states(''sensor.bathroom_humidity'') }}% (bedroom {{ states(''sensor.bedroom_humidity'')
+            }}%)'
+          room: bathroom
+          to_value: 'off'
+    - alias: 'Minimum time done and already dry: stop'
+      conditions:
+      - condition: trigger
+        id: min_done
+      - condition: state
+        entity_id: input_boolean.heating_bathroom_drying
+        state: 'on'
+      - condition: state
+        entity_id: binary_sensor.heating_bathroom_dry
+        state: 'on'
+      sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.heating_bathroom_drying
+      - action: timer.cancel
+        target:
+          entity_id: timer.heating_bathroom_drying_maximum
+      - action: script.heating_log_decision
+        data:
+          event: drying
+          from_value: 'on'
+          reason: >-
+            dry at 45 min: humidity {{ states('sensor.bathroom_humidity') }}% (bedroom {{ states('sensor.bedroom_humidity')
+            }}%)
+          room: bathroom
+          to_value: 'off'
+    - alias: 'Maximum time reached: stop'
+      conditions:
+      - condition: trigger
+        id: max_done
+      - condition: state
+        entity_id: input_boolean.heating_bathroom_drying
+        state: 'on'
+      sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.heating_bathroom_drying
+      - action: timer.cancel
+        target:
+          entity_id: timer.heating_bathroom_drying_minimum
+      - action: script.heating_log_decision
+        data:
+          event: drying
+          from_value: 'on'
+          reason: >-
+            2 h maximum: humidity {{ states('sensor.bathroom_humidity') }}% (bedroom {{ states('sensor.bedroom_humidity')
+            }}%)
+          room: bathroom
+          to_value: 'off'
+- id: heating_upstairs_midday_boost
+  alias: Heating upstairs midday boost
+  description: On cold days, warms the upstairs rooms together around midday. Several radiators at once
+    also give the boiler a better load.
+  mode: single
+  triggers:
+  - at: input_datetime.heating_upstairs_midday_start
+    trigger: time
+  conditions:
+  - below: input_number.heating_upstairs_midday_outdoor_below
+    condition: numeric_state
+    entity_id: sensor.heating_outdoor_temperature
+  - condition: numeric_state
+    entity_id: zone.home
+    above: 0
+  - condition: state
+    entity_id: input_boolean.heating_automation_enabled
+    state: 'on'
+  actions:
+  - action: timer.start
+    data:
+      duration: 01:30:00
+    target:
+      entity_id: timer.heating_upstairs_midday_boost
+  - action: script.heating_log_decision
+    data:
+      event: boost
+      from_value: 'off'
+      reason: >-
+        midday boost: outdoor {{ states('sensor.heating_outdoor_temperature') }}C below {{ states('input_number.heating_upstairs_midday_outdoor_below')
+        }}C, 90 min for office, bedroom and bathroom
+      room: upstairs
+      to_value: '{{ states(''input_number.heating_upstairs_midday_target'') }}'
+- id: heating_away_clock_hold_first_night_then_frost
+  alias: Heating away clock hold first night then frost
+  description: 'Away in two stages: night temperatures for the first 24 hours without motion, then frost
+    protection.'
+  mode: queued
+  max: 5
+  triggers:
+  - entity_id:
+    - binary_sensor.heating_away_far
+    - binary_sensor.heating_away_abroad
+    id: left
+    to: 'on'
+    trigger: state
+  - entity_id:
+    - binary_sensor.lounge_presence
+    - binary_sensor.lounge_presence_2
+    - binary_sensor.bedroom_presence
+    - binary_sensor.office_presence
+    id: motion
+    to: 'on'
+    trigger: state
+  - id: tick
+    minutes: /5
+    trigger: time_pattern
+  - event: start
+    id: tick
+    trigger: homeassistant
+  actions:
+  - variables:
+      away: '{{ is_state(''binary_sensor.heating_away_far'',''on'') or is_state(''binary_sensor.heating_away_abroad'',''on'')
+        }}'
+  - choose:
+    - alias: 'Left the area: start the clock'
+      conditions:
+      - condition: trigger
+        id: left
+      - condition: state
+        entity_id: input_boolean.heating_away_extended
+        state: 'off'
+      sequence:
+      - action: input_datetime.set_datetime
+        data:
+          timestamp: '{{ now().timestamp() }}'
+        target:
+          entity_id: input_datetime.heating_away_since
+      - action: logbook.log
+        data:
+          entity_id: input_boolean.heating_away_extended
+          message: >-
+            Left the area; holding night levels, frost after {{ states('input_number.heating_away_hold_hours')
+            | int(24) }} h with no motion at home
+          name: Heating away
+    - alias: 'Motion at home: restart the clock, cancel frost'
+      conditions:
+      - condition: trigger
+        id: motion
+      sequence:
+      - action: input_datetime.set_datetime
+        data:
+          timestamp: '{{ now().timestamp() }}'
+        target:
+          entity_id: input_datetime.heating_away_since
+      - if:
+        - condition: state
+          entity_id: input_boolean.heating_away_extended
+          state: 'on'
+        then:
+        - action: input_boolean.turn_off
+          target:
+            entity_id: input_boolean.heating_away_extended
+        - action: logbook.log
+          data:
+            entity_id: input_boolean.heating_away_extended
+            message: Motion at home ({{ trigger.entity_id }}); frost cancelled
+            name: Heating away
+    - alias: 'Back in the area: clear'
+      conditions:
+      - condition: trigger
+        id: tick
+      - '{{ not away }}'
+      - condition: state
+        entity_id: input_boolean.heating_away_extended
+        state: 'on'
+      sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.heating_away_extended
+      - action: logbook.log
+        data:
+          entity_id: input_boolean.heating_away_extended
+          message: Back in the area; frost cleared
+          name: Heating away
+    - alias: 'Still away past the hold time: frost'
+      conditions:
+      - condition: trigger
+        id: tick
+      - '{{ away }}'
+      - condition: state
+        entity_id: input_boolean.heating_away_extended
+        state: 'off'
+      - >-
+        {{ state_attr('input_datetime.heating_away_since','timestamp') is not none and now().timestamp()
+        - state_attr('input_datetime.heating_away_since','timestamp') >= (states('input_number.heating_away_hold_hours')
+        | float(24)) * 3600 }}
+      sequence:
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.heating_away_extended
+      - action: logbook.log
+        data:
+          entity_id: input_boolean.heating_away_extended
+          message: >-
+            Away {{ states('input_number.heating_away_hold_hours') | int(24) }} h with no motion at home;
+            dropping to frost
+          name: Heating away
+- id: heating_battery_check
+  alias: Heating battery check
+  description: 'Tells the phone when a battery is running low: when it drops below 25%, and every day
+    at 18:00, so there is time to change it before the night.'
+  mode: single
+  triggers:
+  - below: 25
+    entity_id:
+    - sensor.office_radiator_battery
+    - sensor.bedroom_radiator_battery
+    - sensor.bathroom_radiator_battery
+    - sensor.office_thermometer_battery
+    - sensor.bedroom_thermometer_battery
+    - sensor.bathroom_thermometer_battery
+    - sensor.lounge_door_battery
+    - sensor.lounge_window_battery
+    - sensor.office_door_battery
+    - sensor.bedroom_window_battery
+    id: drop
+    trigger: numeric_state
+  - at: '18:00:00'
+    id: daily
+    trigger: time
+  actions:
+  - alias: Which batteries are low
+    variables:
+      low: >-
+        {% set n = {'office_radiator':'office radiator valve','bedroom_radiator':'bedroom radiator valve','bathroom_radiator':'bathroom
+        radiator valve','office_thermometer':'office thermometer','bedroom_thermometer':'bedroom thermometer','bathroom_thermometer':'bathroom
+        thermometer','lounge_door':'garden door contact','lounge_window':'lounge window contact','office_door':'office
+        door contact','bedroom_window':'bedroom window contact'} %}{% set o = namespace(l=[]) %}{% for
+        k, v in n.items() %}{% set b = states('sensor.' ~ k ~ '_battery') | float(100) %}{% if b < 25
+        %}{% set o.l = o.l + [v ~ ' (' ~ b | int ~ '%)'] %}{% endif %}{% endfor %}{{ o.l | join(', ')
+        }}
+  - if:
+    - condition: template
+      value_template: '{{ low | length > 0 }}'
+    then:
+    - action: script.heating_notify
+      continue_on_error: true
+      data:
+        message: 'Change soon: {{ low }}. After a valve''s battery change, check that it still uses the
+          room thermometer.'
+        title: 'Heating: battery low'
+    - action: script.heating_log_decision
+      data:
+        event: battery
+        from_value: ''
+        reason: '{{ low }}'
+        room: system
+        to_value: low
+- id: heating_boost_finished_log
+  alias: Heating boost finished log
+  description: Logs a boost running out.
+  mode: queued
+  triggers:
+  - target:
+      entity_id:
+      - timer.heating_bedroom_boost
+      - timer.heating_lounge_boost
+      - timer.heating_office_boost
+      - timer.heating_upstairs_midday_boost
+    trigger: timer.finished
+  actions:
+  - action: script.heating_log_decision
+    data:
+      event: boost
+      from_value: 'on'
+      reason: boost finished, back to schedule
+      room: >-
+        {{ 'upstairs' if 'midday' in trigger.entity_id else trigger.entity_id.split('heating_')[1].split('_boost')[0]
+        }}
+      to_value: 'off'

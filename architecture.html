@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Home heating architecture</title>
+<meta name="claude:search" content="Architecture diagram of a home heating system run by Home Assistant. One drawing shows the boiler, diverting valve, radiators, floor heating and sensors in a cutaway house; another shows how decisions are made. Click a scenario, such as a door left open, to light up its route. Also has a 24-hour schedule, safety alarms and failure behaviour.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14110f);--ink:light-dark(#1d1814,#f4eee8);--soft:light-dark(#6a5f56,#b3a79c);--line:light-dark(#d9cfc5,#40372f);--wall:light-dark(#fbf4ec,#1f1a16);--hot:light-dark(#d9381e,#ff6a4d);--warm:light-dark(#e08a00,#ffb13d);--sig:light-dark(#1b5fc1,#79b0ff);--sigbg:light-dark(#e6effb,#17273d);--ha:light-dark(#1d1814,#f4eee8);--hain:light-dark(#fff,#14110f);--stop:light-dark(#a3125a,#ff86bd);--stopbg:light-dark(#fbe5ef,#3a1427);--copper:#b4552d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(26px,3.4vw,36px)}p{max-width:70ch;margin:.6em 0}
+.band{padding:clamp(28px,4vw,56px) max(4vw,16px)}.in{max-width:1240px;margin:auto}.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--copper);color:#fff}header p{font-size:18px;margin-bottom:0}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(4vw,16px)}
+nav .in{display:flex;gap:8px;overflow-x:auto;padding:3px}
+@media(min-width:900px){nav .in{flex-wrap:wrap}}nav button{flex:none;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:22px;background:none;color:inherit;font:500 16px Barlow,sans-serif;cursor:pointer}
+nav button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--sig);outline-offset:2px}
+#story{margin-top:4px}#story h2{font-size:26px}#story ol{margin:.6em 0 0;padding-left:1.3em;columns:2;column-gap:44px}#story li{break-inside:avoid;margin-bottom:.35em}
+@media(max-width:760px){#story ol{columns:1}}
+</style>
+<header class="band"><div class="in"><h1>Home heating architecture</h1><p>One boiler feeds two circuits, but only one at a time, and upstairs goes first. Home Assistant decides how warm each room should be. The radiator valves and the gateway then ask the boiler for heat.</p></div></header>
+<nav aria-label="Scenarios"><div class="in" id="nav"></div></nav>
+<section class="band" style="padding-block:24px 0"><div class="in" id="story" aria-live="polite"><h2>The whole system</h2><p>Pick a situation above to light up the route it takes through the house and logic drawings.</p></div></section>
+<style>
+figure{margin:18px 0 0}figcaption{color:var(--soft);font-size:15px;margin-top:8px;max-width:80ch}
+svg{display:block;width:100%;min-width:1080px;height:auto;font:500 13.5px Barlow,sans-serif;fill:var(--ink)}
+svg text{fill:currentColor}.t{font-weight:600;font-size:15px}.s{font-size:12.5px;fill:var(--soft)!important}
+.box{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}.sig .box,.chip rect{fill:var(--sigbg);stroke:var(--sig)}.dec .box{fill:var(--ha);stroke:var(--ha)}.dec text{fill:var(--hain)!important}.heat .box{stroke:var(--hot);stroke-width:2.5}.stop .box{fill:var(--stopbg);stroke:var(--stop)}
+.chip rect{stroke-width:1}.wall{fill:var(--wall);stroke:var(--ink);stroke-width:2}
+.wire{fill:none;stroke:var(--sig);stroke-width:2}.air{stroke-dasharray:5 5}.flow{fill:none;stroke:var(--ink);stroke-width:1.7}.stopw{stroke:var(--stop)}
+.bw{fill:none;stroke:var(--ink);stroke-width:4}.opt .box{stroke:var(--sig);stroke-dasharray:3 4}#kit .extra p,#kit .extra li{font-size:15.5px}
+.pipe{fill:none;stroke-width:8;stroke-linejoin:round;stroke-linecap:round}.hot{stroke:var(--hot)}.warm{stroke:var(--warm)}
+[data-i]{transition:opacity .25s}.focus [data-i]:not(.on){opacity:.16}
+.focus .on.wire,.focus .on.flow{stroke-width:3.4;stroke-dasharray:9 7;animation:go .7s linear infinite}
+.pulse{fill:none;stroke:#fff;stroke-width:2.5;stroke-dasharray:4 16;stroke-linecap:round;opacity:0}.focus .pulse.on{opacity:.95;animation:go2 .8s linear infinite}
+@keyframes go{to{stroke-dashoffset:-16}}@keyframes go2{to{stroke-dashoffset:-20}}
+</style>
+<section class="band"><div class="in"><h2>Physical: what is in the house</h2>
+<figure><div class="scroll"><svg id="phys" viewBox="0 0 1330 760" role="img" aria-label="Cutaway house with boiler, diverting valve, radiator circuit upstairs and floor heating downstairs, plus the sensors in each room and the controllers"></svg></div>
+<figcaption>Blue is sensing and signals, red is the radiator circuit, amber is the floor circuit, solid black is where decisions are made. Not to scale: the boiler and controllers are drawn beside the house, and return pipes are left out.</figcaption></figure></div></section>
+<!--kit--><section class="band" id="kit" style="padding-top:0"><div class="in"><h2>The kit: what you need and how it connects</h2>
+<p>There are two separate ways to call the boiler. The radiators use a simple on/off relay. The floor uses OpenTherm, a two-wire link that also carries readings back.</p>
+<figure><div class="scroll"><svg id="kitsvg" viewBox="0 0 1400 730" role="img" aria-label="Wiring overview: Zigbee devices to the coordinator, coordinator by network cable to the router and Home Assistant, Home Assistant by Wi-Fi to the Shelly relay and the Plugwise Adam, and both wired to the boiler. The wall thermostat is wired to the Adam."></svg></div>
+<figcaption>Dashed lines are radio, thin blue lines are network cable, and thick black lines are the two-wire connections to the boiler. Dotted boxes are optional. The numbers follow a radiator asking for heat.</figcaption></figure>
+<div class="extra"><div><h3>When a radiator wants heat</h3><ol style="margin:0;padding-left:1.2em"><li>The bedroom thermometer reports that the room is too cold, and Home Assistant passes the reading to the radiator valve.</li><li>The valve opens and reports over Zigbee that it is heating.</li><li>The coordinator passes that to Home Assistant over the network.</li><li>Home Assistant waits 30 seconds, then tells the Shelly over Wi-Fi to close its contact.</li><li>The contact joins the boiler’s two on/off thermostat terminals, exactly as a simple wall thermostat would, and the boiler lights.</li></ol></div>
+<div><h3>When the lounge floor wants heat</h3><p>The wall thermostat measures the lounge and is wired to the Adam. Home Assistant only sends the Adam a target. The Adam compares the two and asks the boiler for heat itself, over OpenTherm.</p></div>
+<div><h3>Reusing what you have</h3><p>A wired OpenTherm thermostat can often stay on the wall, as long as it lets the Adam change its target. The Honeywell Round Modulation does. If you have to buy one, stay with Honeywell, Plugwise or a similar established heating brand. An on/off thermostat cannot be used this way.</p></div>
+<div><h3>Check your boiler first</h3><p>The Intergas HRE has a zone set-up that takes an on/off call for one circuit and OpenTherm for the other, and drives the diverting valve itself. An installer sets this in the boiler. Many boilers accept only one of the two, so ask before you buy.</p></div></div>
+<table class="stack" id="kittable"></table></div></section>
+<script>{
+const q=i=>document.getElementById(i);
+const B=(k,x,y,w,h,n,t,...s)=>{const y0=y+h/2-s.length*8+5;return `<g class="${k}"><rect class="box" x="${x}" y="${y}" width="${w}" height="${h}" rx="7"/><text class="t" text-anchor="middle" x="${x+w/2}" y="${y0}">${t}</text>${s.map((l,i)=>`<text text-anchor="middle" x="${x+w/2}" y="${y0+17+i*16}" font-size="12.5">${l}</text>`).join('')}</g>`+(n?`<circle cx="${x}" cy="${y}" r="13" fill="var(--hot)"/><text x="${x}" y="${y+5}" text-anchor="middle" style="fill:#fff" class="t">${n}</text>`:'')};
+const W=(c,d)=>`<path class="${c}" d="${d}"/>`,L=(x,y,t,a='middle')=>`<text x="${x}" y="${y}" text-anchor="${a}" class="s">${t}</text>`,H=(x,t)=>`<text class="t" x="${x}" y="28">${t}</text>`;
+q('kitsvg').innerHTML=H(24,'In the rooms')+H(440,'Radio and network')+H(760,'Control')+H(1060,'Boiler')+
+W('wire air','M324 90H380V306H324M324 162H380M324 234H380M380 206H440')+L(388,196,'Zigbee','start')+
+W('wire air','M324 400H380V472H324M380 438H440')+L(388,428,'Wi-Fi','start')+
+W('wire','M324 544H500V476')+L(412,536,'network cable')+
+W('wire','M545 244V400')+L(537,330,'network cable','end')+
+W('wire','M650 438H760')+L(705,428,'network')+
+W('wire air','M610 400V300H875V244')+L(742,292,'Wi-Fi')+
+W('wire air','M610 476V586H875V640')+L(742,578,'Wi-Fi')+
+W('bw','M324 670H760')+L(542,660,'two wires, OpenTherm')+
+W('bw','M990 206H1110V330')+L(1000,196,'two wires, on/off contact','start')+
+W('bw','M990 670H1110V550')+L(1000,692,'two wires, OpenTherm','start')+
+W('pipe hot','M1230 440H1290V350')+W('pipe warm','M1290 440V530')+
+`<path d="M1290 412L1318 440L1290 468L1262 440Z" fill="var(--bg)" stroke="var(--ink)" stroke-width="2.5"/>`+
+L(1326,436,'Diverting','start')+L(1326,452,'valve','start')+`<text class="t" x="1290" y="334" text-anchor="middle">Radiators</text><text class="t" x="1290" y="558" text-anchor="middle">Floor loops</text>`+
+B('sig',24,60,300,60,1,'Thermometer, one per room','Sonoff SNZB-02D or SNZB-02P')+
+B('sig',24,132,300,60,2,'Radiator valve, one per radiator','Sonoff TRVZB')+
+B('sig',24,204,300,60,0,'Door and window contacts','Sonoff SNZB-04PR2')+
+B('sig',24,276,300,60,0,'Presence, office','Sonoff SNZB-06P')+
+B('sig',24,370,300,60,0,'Presence, lounge and bedroom','Aqara FP2')+
+B('opt',24,442,300,60,0,'Weather station and its gateway','Ecowitt WS69 and GW1100')+
+B('opt',24,514,300,60,0,'Bedroom lamp and its bridge','Philips Hue')+
+B('sig',24,640,300,60,0,'Wall thermostat, lounge','Honeywell Round Modulation')+
+B('sig',440,168,210,76,3,'Zigbee coordinator','SMLIGHT SLZB-MR2U')+
+B('',440,400,210,76,0,'Your router','Cable and Wi-Fi')+
+B('dec',760,372,230,132,4,'Home Assistant','Runs these packages,','Zigbee2MQTT and Mosquitto')+
+B('sig',760,168,230,76,0,'Boiler relay','Shelly Plus 1, volt-free contact')+
+B('sig',760,640,230,60,0,'OpenTherm gateway','Plugwise Adam')+
+B('heat',1060,330,170,220,5,'Boiler','Intergas HRE','','Top: on/off, 24 V DC','X4 terminals 6 and 7','','Bottom: OpenTherm','X4 terminals 11 and 12','','Drives the valve');
+const h=["Part", "Used in this house", "How many", "Do you need it?", "What it does", "How it connects"],r=[["Boiler", "Intergas HRE combi, gas, already in the house", "1", "Your starting point", "Heats the water for the radiators, the floor and the taps", "On/off call on X4 terminals 6 and 7 (24 V DC), OpenTherm on X4 terminals 11 and 12"], ["Zigbee coordinator", "SMLIGHT SLZB-MR2U", "1", "Yes", "The radio that talks to all the Zigbee devices", "Zigbee to the devices, network cable to the router"], ["Radiator valve", "Sonoff TRVZB", "3, one per radiator", "Yes", "Opens and shuts the radiator, and reports when it wants heat", "Zigbee. It has no wire to the boiler"], ["Room thermometer", "Sonoff SNZB-02D, and SNZB-02P in the bathroom", "3, one per room with a valve", "Yes", "Measures the room away from the hot radiator. Home Assistant passes the reading to the valve. Humidity starts the bathroom drying", "Zigbee"], ["Boiler relay", "Shelly Plus 1", "1", "Yes", "Calls the boiler when a radiator valve wants heat", "Wi-Fi to Home Assistant, two wires to the boiler’s on/off thermostat terminals, and its own mains supply"], ["Home Assistant", "A virtual machine on a home server", "1", "Yes", "Makes the decisions. Also runs Zigbee2MQTT and the Mosquitto broker", "Home network"], ["Phone with the Home Assistant app", "Android", "1 per person", "Yes", "Tells the house who is home, and receives the alarms", "Internet"], ["OpenTherm gateway", "Plugwise Adam", "1", "For floor heating on OpenTherm", "Sits between the wall thermostat and the boiler, and lets Home Assistant set the lounge temperature", "Wi-Fi to Home Assistant, two wires to the thermostat, two wires to the boiler’s OpenTherm terminals"], ["Wall thermostat", "Honeywell Round Modulation, which came with the house. A Plugwise Anna does the same job", "1", "With the gateway", "Measures the lounge", "Two wires to the gateway"], ["Presence sensor", "Aqara FP2 in the lounge and bedroom, Sonoff SNZB-06P in the office", "3", "For rooms that follow people", "Tells which room is in use. The bedroom one also measures light", "FP2 over Wi-Fi, SNZB-06P over Zigbee. Both need USB power"], ["Door and window contact", "Sonoff SNZB-04PR2", "4", "Recommended", "Stops the heating in a room that is open to the outside", "Zigbee"], ["Bedroom lamp", "Hue bulb and bridge", "1", "Optional", "Light off means bedtime is over and the room can cool down", "Bridge by network cable"], ["Outdoor thermometer", "Ecowitt WS69 station with GW1100 gateway", "1", "Optional", "Decides cold nights and warm days. A weather service can do this too", "Wi-Fi"]];
+q('kittable').innerHTML=`<thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${r.map(c=>`<tr>${c.map((x,j)=>`<td data-l="${h[j]}">${x}</td>`).join('')}</tr>`).join('')}</tbody>`;
+}</script><!--/kit-->
+<section class="band" style="padding-top:0"><div class="in"><h2>Logical: how a room gets its temperature</h2>
+<figure><div class="scroll"><svg id="logic" viewBox="0 0 1350 680" role="img" aria-label="Decision flow from what is noticed, through a priority ladder, to the room target, the valves, the boiler and back to the thermometer"></svg></div>
+<figcaption>Each room runs down the ladder from the top and stops at the first line that applies. The bathroom has no window line, and the lounge has no midday boost.</figcaption></figure></div></section>
+<style>
+#day{background:var(--wall)}.day{min-width:860px;margin-top:20px}.row{display:grid;grid-template-columns:96px 1fr;align-items:center;margin-bottom:8px}.row b{font-weight:600}
+.bar{display:flex;height:52px}.bar span{display:flex;align-items:center;justify-content:center;text-align:center;font-size:14px;line-height:1.15;border-right:2px solid var(--wall);padding:0 3px;overflow:hidden}
+.l0{background:light-dark(#ebe2d8,#2f2822)}.l1{background:light-dark(#f8d9a8,#5a3f17)}.l2{background:light-dark(#f4b07a,#7a4318)}.l3{background:light-dark(#ec8a62,#96391f)}
+.axis{position:relative;height:22px;font-size:13px;color:var(--soft)}.axis i{position:absolute;font-style:normal;transform:translateX(-50%)}.axis i:last-child{transform:translateX(-100%)}
+.extra{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:20px 36px;margin-top:26px}.extra h3{margin:0 0 4px;font-size:17px}.extra p{margin:0;font-size:15.5px}
+</style>
+<section class="band" id="day"><div class="in"><h2>A normal day at home</h2><div class="scroll"><div class="day" id="bars"></div></div><div class="extra" id="extra"></div></div></section>
+<style>
+table{width:100%;border-collapse:collapse;margin-top:18px}th{text-align:left;font-weight:600;border-bottom:2px solid var(--ink);padding:8px 14px 8px 0}td{vertical-align:top;border-bottom:1px solid var(--line);padding:10px 14px 10px 0}td:first-child{font-weight:600}
+tr.key td{background:var(--stopbg)}tr.key td:first-child{padding-left:10px}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0 3px 8em!important}.stack td::before{content:attr(data-l);float:left;width:7.5em;margin-left:-8em;font-weight:400;color:var(--soft)}}
+</style>
+<section class="band"><div class="in"><h2>Six alarms watch the boiler and the sensors</h2><p>They run even when the heating master switch is off. Only alarm C acts by itself. All six show a notification in Home Assistant, and all except B also go to your phone. A separate check warns when a battery drops below 25%.</p><table class="stack" id="alarms"></table></div></section>
+<section class="band" style="padding-top:0"><div class="in"><h2>If something fails</h2><table class="stack" id="fails"></table></div></section>
+<section class="band" style="padding-top:0"><div class="in"><h2>How the parts talk to each other</h2><table class="stack" id="links"></table><p class="s" style="color:var(--soft);font-size:15px;margin-top:22px">Values from my house. All of them are settings.</p></div></section>
+<script>{
+const $=i=>document.getElementById(i);
+const box=(id,k,x,y,w,h,t,...s)=>{const n=s.length,y0=y+h/2-(n*16)/2+5;return `<g data-i="${id}" class="${k}"><rect class="box" x="${x}" y="${y}" width="${w}" height="${h}" rx="7"/><text class="t" text-anchor="middle" x="${x+w/2}" y="${y0}">${t}</text>${s.map((l,i)=>`<text text-anchor="middle" x="${x+w/2}" y="${y0+17+i*16}" font-size="12.5">${l}</text>`).join('')}</g>`};
+const chip=(id,x,y,w,t)=>`<g data-i="${id}" class="chip"><rect x="${x}" y="${y}" width="${w}" height="23" rx="5"/><text x="${x+8}" y="${y+16}" font-size="12.5">${t}</text></g>`;
+const ln=(id,c,d,m)=>`<path data-i="${id}" class="${c}" d="${d}" ${m===0?'':`marker-end="url(#${m||'a'})"`}/>`;
+const lb=(x,y,t,a='middle')=>`<text x="${x}" y="${y}" text-anchor="${a}" class="s">${t}</text>`;
+const pipe=(id,c,d)=>`<path data-i="${id}" class="pipe ${c}" d="${d}"/><path data-i="${id}" class="pulse" d="${d}"/>`;
+const defs=p=>`<defs>${[['a','--ink'],['b','--sig'],['c','--stop']].map(([i,c])=>`<marker id="${i==='a'?'a':i}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(${c})"/></marker>`).join('')}</defs>`;
+const rad=(id,x)=>`<g data-i="${id}"><rect x="${x}" y="300" width="84" height="40" rx="4" fill="var(--bg)" stroke="var(--hot)" stroke-width="2.5"/>${[14,28,42,56,70].map(d=>`<path d="M${x+d} 306V334" stroke="var(--hot)" stroke-width="2"/>`).join('')}</g>`;
+$('phys').innerHTML=defs()+
+`<path class="wall" d="M590 132L900 20L1210 132Z"/><rect class="wall" x="620" y="132" width="560" height="236"/><rect class="wall" x="620" y="392" width="560" height="272"/><path d="M806 132V368M1000 132V368" stroke="var(--ink)" stroke-width="2"/>`+
+`<text class="t" x="900" y="64" text-anchor="middle">Attic</text>`+lb(900,82,'radiator kept shut')+chip('fan',806,94,188,'Extractor fan')+
+`<text class="t" x="634" y="156">Office</text><text class="t" x="820" y="156">Bedroom</text><text class="t" x="1014" y="156">Bathroom</text>`+
+chip('toff',634,168,150,'Thermometer')+chip('poff',634,197,150,'Presence')+chip('coff',634,226,150,'French door contact')+
+chip('tbed',820,168,160,'Thermometer')+chip('pbed',820,197,160,'Presence and light')+chip('cbed',820,226,160,'Window contact')+
+`<g data-i="panel"><rect x="820" y="255" width="160" height="23" rx="5" fill="var(--bg)" stroke="var(--hot)"/><text x="828" y="271" font-size="12.5">2 kW electric panel</text></g>`+
+chip('tbath',1014,168,152,'Thermometer')+chip('hbath',1014,197,152,'Humidity')+
+rad('rad',634)+rad('rad',820)+rad('rad',1014)+
+chip('trv',724,308,62,'Valve')+chip('trv',910,308,62,'Valve')+chip('trv',1104,308,62,'Valve')+
+`<text class="t" x="634" y="418">Lounge, kitchen and hall</text>`+
+chip('tlou',634,432,200,'Wall thermostat')+chip('plou',634,461,200,'Presence, lounge and sofa')+chip('gdoor',634,490,200,'Garden door contact')+chip('wlou',634,519,200,'Lounge window contact')+
+`<g><rect x="1010" y="428" width="104" height="164" fill="var(--sigbg)" stroke="var(--ink)" stroke-width="2"/><path d="M1062 428V592" stroke="var(--ink)" stroke-width="2"/><circle cx="1054" cy="515" r="3"/></g>`+lb(1062,610,'garden door')+
+`<g>${pipe('floor','warm','M620 640H660'+[0,1,2,3,4,5,6].map(i=>`V622H${690+i*66}V652H${724+i*66}`).join('')+'V636H1160')}</g>`+lb(900,684,'Floor heating: four loops (hall, kitchen, two in the lounge)')+
+pipe('up','hot','M540 366V354H1160')+[676,862,1056].map(x=>pipe('up','hot',`M${x} 354V342`)).join('')+
+pipe('floor','warm','M540 434V640H576')+
+`<g data-i="floor"><rect class="box" x="574" y="604" width="38" height="72" rx="4"/><path d="M584 616V664M593 616V664M602 616V664" stroke="var(--warm)" stroke-width="3"/></g>`+lb(593,694,'Manifold')+
+pipe('boil','hot','M470 400H500')+
+box('boil','heat',310,325,160,150,'Boiler','Gas','Also hot water taps','Lights up to 4 min','after the relay calls')+
+`<g data-i="valve"><path d="M540 362L580 400L540 438L500 400Z" fill="var(--bg)" stroke="var(--ink)" stroke-width="2.5"/><path d="M525 400H555M546 392L555 400L546 408" fill="none" stroke="var(--ink)" stroke-width="2"/></g>`+
+[[546,316,'To radiators,'],[546,332,'70°C at most'],[552,512,'To floor,'],[552,528,'about 50°C']].map(([x,y,s])=>`<text x="${x}" y="${y}" font-size="12.5">${s}</text>`).join('')+
+`<text x="526" y="500" text-anchor="end" class="t">Diverting valve</text>`+lb(526,516,'up or down,','end')+lb(526,531,'never both','end')+
+box('zb','sig',24,36,206,62,'Zigbee coordinator','Zigbee2MQTT')+box('relay','sig',24,166,206,62,'Boiler relay','On/off call for upstairs')+
+box('ha','dec',24,336,206,128,'Home Assistant','Sets every room target','Runs the boiler relay','Watches for faults','Keeps the history')+box('fctl','sig',24,556,206,62,'OpenTherm gateway','Runs the floor heating')+
+ln('zb','wire','M24 390H10V67H22','b')+ln('relay','wire','M127 336V230','b')+ln('fctl','wire','M127 464V554','b')+
+ln('relayw','wire','M230 197H390V323','b')+lb(308,189,'on/off call')+ln('fctlw','wire','M230 587H390V477','b')+lb(308,579,'OpenTherm')+ln('tlouw','wire','M634 443H627V597H233','b')+lb(470,590,'thermostat cable')+
+ln('zbw','wire air','M230 67H578','b')+lb(404,58,'Zigbee: valves, thermometers, contacts')+
+box('phone','sig',24,676,130,56,'Phone','where you are')+box('wsvc','sig',168,676,130,56,'Weather service','now and forecast')+''+
+`<path class="wire air" d="M89 676V648H10V410H22M233 676V648H89" marker-end="url(#b)" data-i="wsvc"/>`+
+`<path class="wall" d="M1216 664V560H1310V664Z"/>`+lb(1263,684,'Shed')+`<path d="M1284 560V470M1262 470H1306M1262 470v-9M1306 470v-9" stroke="var(--ink)" stroke-width="3" fill="none"/><circle cx="1262" cy="457" r="5"/><circle cx="1306" cy="457" r="5"/>`+
+box('wx','sig',1208,376,116,62,'Weather','station');
+const R=[['s1','Away over 24 hours','no movement in the house','r1','Frost: 15°'],['s2','Door or window open','2 min; garden door 5 min','r2','Window open: 15°'],['s3','Out of the local area','for 15 minutes','r3','Away: night temperature'],['s4','Boost button, or a shower','humidity jumps above 65%','r4','Boost 21.5–22°, drying 22°'],['s5','Below 7°C outside at noon','and you are home','r5','Midday boost: 21°, 90 min'],['s6','Clock, presence, outdoor','temperature, bedroom light','r6','Normal schedule']];
+$('logic').innerHTML=defs()+`<text class="t" x="20" y="34">What is noticed</text><text class="t" x="330" y="34">First match wins</text><text class="t" x="660" y="34">What happens next</text>`+
+R.map((r,i)=>{const y=52+i*84;return box(r[0],'sig',20,y,250,60,r[1],r[2])+box(r[3],'dec',330,y,250,60,r[4])+ln(r[0],'flow',`M270 ${y+30}H327`)+(i<5?ln('no','flow',`M455 ${y+60}V${y+82}`)+lb(466,y+77,'if not','start'):'')+ln(r[3],'flow',`M580 ${y+30}H612`,0)}).join('')+
+`<path class="flow" d="M612 82V502" data-i="target"/>`+ln('target','flow','M612 82H657')+
+box('target','dec',660,52,190,60,'Room target')+ln('cap','flow','M850 82H897')+
+box('cap','dec',900,52,190,60,'Lounge comes first','You there and it is cold: up ≤17°')+ln('hand','flow','M1090 82H1137')+
+box('hand','dec',1140,52,190,60,'Set manually?','Kept until the next change')+ln('send','flow','M1235 112V177')+
+box('send','dec',1140,180,190,60,'Send the target','On change, and every 15 min')+ln('trv','flow','M1140 210H1093')+
+box('trv','sig',900,180,190,60,'Radiator valve','Opens 0.4° below target')+ln('demand','flow','M900 210H853')+
+box('demand','dec',660,180,190,60,'Upstairs needs heat','A valve open for 30 seconds')+ln('relay','flow','M755 240V327')+
+box('relay','dec',660,330,190,60,'Boiler relay on','After 5 minutes off or more')+ln('relayw','flow','M850 360H897')+
+box('boil','heat',900,330,190,60,'Boiler','Upstairs first, then floor')+ln('fctlw','flow','M1140 360H1093')+
+box('fctl','sig',1140,330,190,60,'Gateway','Compares lounge, asks boiler')+ln('fctls','flow','M1235 240V327')+
+box('room','heat',900,466,190,60,'Room warms up','Radiators or floor')+ln('room','flow','M995 390V463')+
+box('therm','sig',1140,466,190,60,'Room thermometer','Reports each change')+ln('room','flow','M1090 496H1137')+
+ln('loopa','flow','M1235 466V393')+ln('loopv','flow','M1165 466V428H1115V224H1093')+
+box('c','stop',660,466,190,60,'Alarm C','All valves shut: relay off')+ln('c','flow stopw','M755 466V393','c')+
+box('master','stop',20,592,560,56,'Master switch, plus one switch per room','Off means Home Assistant stops steering; the upstairs relay goes off')+
+box('log','',660,592,670,56,'Every decision is logged with its reason','Logbook for now; keep the history in the database of your choice');
+const S={all:['Whole system'],
+gd:['Garden door left open','The lounge stops heating the garden','gdoor zbw zb ha fctl s2 r2 target cap hand send fctls log',['The door contact reports “open” over Zigbee.','Nothing changes for 5 minutes, so a trip to the shed is ignored. The windows and the office doors get 2 minutes.','The lounge goes to “window open” and its target drops to 15°C.','The gateway gets the new target and stops asking the boiler for heat. The floor still gives off the warmth it has stored.','Once the door has been shut for 30 seconds, the lounge goes back to its normal schedule.']],
+bc:['Bedroom gets cold','A cold bedroom calls the boiler through its valve','tbed trv zbw zb ha relay relayw boil valve up rad therm loopv demand room log',['The thermometer reports each change and Home Assistant passes it on to the radiator valve.','About 0.4°C below target, the valve opens and reports “heating”.','After 30 seconds of that, Home Assistant turns the relay on, provided it has been off for at least 5 minutes.','The boiler lights within about 4 minutes and the diverting valve sends the water upstairs.','The moment no valve is heating, the relay goes off. There is no minimum run time, because shut valves leave the water nowhere to go.']],
+lc:['Lounge gets cold','A cold lounge puts itself first','tlou tlouw plou fctl fctlw boil valve floor ha s6 r6 target cap hand send trv fctls room therm loopa',['The wall thermostat is wired to the gateway and measures the lounge. The gateway compares that with the target and asks the boiler for heat over OpenTherm.','The diverting valve sends water at about 50°C through the floor loops.','If you are in the lounge and it is 0.3°C or more below target, Home Assistant holds the upstairs rooms at 17°C at most.','That matters because an upstairs call would otherwise take the boiler away from the floor.','The hold ends when the lounge reaches its target or you go upstairs.']],
+bo:['Both floors want heat','Upstairs wins, and the floor waits','trv relay relayw fctl fctlw boil valve up rad demand ha',['The relay and the gateway both ask the boiler for heat.','At first the floor may get the water. After about 4 minutes the boiler switches to upstairs.','The diverting valve can only feed one side, so the floor gets nothing until the upstairs call ends.','This is why upstairs calls are kept short, and why the lounge can hold the upstairs rooms at 17°C while you are in it.']],
+sh:['Someone showers','The bathroom heats itself dry','hbath tbath zbw zb ha s4 r4 target cap hand send trv demand relay relayw boil valve up rad room therm log',['Humidity rises by more than 1 point a minute while above 65%.','The bathroom target goes to 22°C.','Drying runs for at least 45 minutes and at most 2 hours. Another shower restarts both clocks.','It ends once the bathroom is within 5 points of the bedroom’s humidity, or below 60%, for 10 minutes.','The attic extractor is not used for this, because it is too loud when you are upstairs. If you are in a cold lounge, the lounge still goes first.']],
+aw:['You go away','The house cools in two steps','phone wsvc ha s1 r1 s3 r3 target cap hand send trv fctls fctl log',['After 2 hours out of the house, the office and bedroom drop back.','After 15 minutes outside your local area, or abroad, every room goes to its night temperature. That covers a single night away.','After 24 hours with no movement in the house, everything drops to 15°C.','When your phone is back in the area, the normal schedule returns.']],
+hd:['You set a temperature manually','Your temperature is kept until the next change','trv fctl zbw zb ha hand send log',['Home Assistant sees a temperature it did not ask for.','It ignores the change if it equals its own target, or comes within 90 seconds of changing that target.','Otherwise your temperature is kept and the schedule leaves the room alone.','At that room’s next mode change, for example from evening to night, the schedule takes over again.']],
+al:['All valves shut','The relay is cut to protect the boiler','trv ha relay relayw boil valve c demand',['Normally the relay goes off as soon as the last valve closes.','If it is somehow still on after a minute with every valve shut, alarm C cuts it.','You get a notification, and the alarm is logged.','Without this, the pump would push against closed valves, because the radiator circuit has no other way round.']]};
+const ex=['ha'];
+$('nav').innerHTML=Object.entries(S).map(([k,v])=>`<button type="button" id="b-${k}" aria-pressed="${k==='all'}">${v[0]}</button>`).join('');
+$('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.id.slice(2),v=S[k];
+for(const q of $('nav').children)q.setAttribute('aria-pressed',q===b);
+const on=new Set((v[2]||'').split(' '));
+for(const id of['phys','logic']){$(id).classList.toggle('focus',k!=='all');for(const g of $(id).querySelectorAll('[data-i]'))g.classList.toggle('on',on.has(g.dataset.i))}
+$('story').innerHTML=k==='all'?'<h2>The whole system</h2><p>Pick a situation above to light up the route it takes through the house and logic drawings.</p>':`<h2>${v[1]}</h2><ol>${v[3].map(x=>`<li>${x}</li>`).join('')}</ol>`};
+const D=[['Lounge',[[6,'19°',0],[11.5,'21° (from 4:30 if you are down early)',2],[3.5,'22°',3],[3,'19°',0]]],['Office',[[5,'16°',0],[2,'17.5°',1],[12,'21° while in use and for 30 minutes after, otherwise 17.5°',2],[3,'17.5°',1],[2,'16°',0]]],['Bedroom',[[19,'18°',1],[1.5,'20° if cold out',2],[3,'20.5 to 22° until lights out',3],[.5,'',1]]],['Bathroom',[[5,'16°',0],[17,'19°',1],[2,'16°',0]]]];
+$('bars').innerHTML=D.map(([n,b])=>`<div class="row"><b>${n}</b><div class="bar">${b.map(([h,t,l])=>`<span class="l${l}" style="width:${h/24*100}%">${t}</span>`).join('')}</div></div>`).join('')+`<div class="row"><b></b><div class="axis">${[0,3,6,9,12,15,18,21,24].map(h=>`<i style="left:${h/24*100}%">${h}:00</i>`).join('')}</div></div>`;
+$('extra').innerHTML=[['Bedroom at 20:30','22° if it is below 5°C outside. 20.5° if the last 24 hours averaged 7.5°C or more. Otherwise 21°. It drops to 18° when the light goes off, or at 23:30 at the latest.'],['Bedroom at 19:00','20° if it is 8°C or colder outside, once the lounge is warm or by 19:30 at the latest.'],['Midday boost','From 12:00, 90 minutes at 21° for the three upstairs rooms, when it is below 7°C outside and you are home. The bathroom skips it if it has already dried that day.'],['Boost buttons','Bedroom 21.5° or lounge 22° for 90 minutes, office 21.5° for 60. Press again to stop.'],['Bedroom electric panel','One 30-minute run in each half of the day (12–18 and 18–24) while the room is in use and below 21.5°. The button adds a run at any time.']].map(([a,b])=>`<div><h3>${a}</h3><p>${b}</p></div>`).join('');
+const T=(id,h,r,k)=>{$(id).innerHTML=`<thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${r.map((c,i)=>`<tr${i===k?' class="key"':''}>${c.map((x,j)=>`<td data-l="${h[j]}">${x}</td>`).join('')}</tr>`).join('')}</tbody>`};
+T('alarms',['Alarm','Goes off when','Waits'],[['A. Boiler running on its own','The flame is on with no call from upstairs, the floor or hot water','10 minutes'],['B. No room needs the heat','The relay is on but every upstairs room is at least 0.5° above its target','5 minutes'],['C. All valves shut','The relay is on with no valve heating. The relay is switched off automatically','1 minute'],['D. Sensor problem','An upstairs thermometer is offline (45 minutes of silence), or a valve is using its own built-in sensor','5 minutes'],['E. Device offline','A valve, the relay or the gateway is offline. A valve counts as offline after 45 minutes of silence','10 minutes'],['F. Boiler did not light','The relay has been on but there is still no flame','8 minutes']],2);
+T('fails',['What fails','What happens'],[['The boiler relay loses contact while it is on','Home Assistant cannot switch it off, and alarm C cannot see it. Home Assistant repeats the “on” every 5 minutes. When that stops, the relay switches itself off after 60 minutes, and alarm E goes to your phone. Without that timer, the relay once stayed on for over 11 hours in one night.'],['Home Assistant stops','The valves keep their last target and fall back to their own sensors after about 2 hours. The gateway keeps its last lounge target and carries on by itself.'],['Internet','The heating keeps working. The phone’s location and the weather service stop updating.'],['Weather station','After 15 minutes the outdoor temperature comes from the weather service, then from the other forecast, then from the gateway.'],['A room thermometer','Alarm D, and the valve falls back to its own sensor.'],['Home Assistant restarts','Targets and the relay are checked again at start-up. Valve reports in the first seconds are not mistaken for a manual change.']],0);
+T('links',['Link','What uses it'],[['Zigbee (Zigbee2MQTT)','Radiator valves, room thermometers, door and window contacts, office presence, bedroom panel plug'],['Home network','Boiler relay, OpenTherm gateway, weather station, lounge and bedroom presence'],['OpenTherm','Wall thermostat to the gateway, and the gateway to boiler: floor heating, plus flame and hot-water readings'],['Relay contact','Relay to boiler: the on/off call for the upstairs radiators'],['Internet','Weather service, phone location and remote access']]);
+}</script></body></html>

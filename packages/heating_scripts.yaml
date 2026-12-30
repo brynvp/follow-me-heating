@@ -1,0 +1,353 @@
+# Boost, decision log, notifications and the first-time settings.
+script:
+  heating_boost_toggle:
+    alias: Heating boost toggle
+    description: One press boosts a room for a set time, a second press stops it.
+    icon: mdi:fire
+    mode: queued
+    max: 5
+    fields:
+      room:
+        description: bedroom, lounge or office
+        name: Room
+        required: true
+        selector:
+          select:
+            options:
+            - bedroom
+            - lounge
+            - office
+    sequence:
+    - variables:
+        minutes: '{{ states(''input_number.heating_'' ~ room ~ ''_boost_minutes'') | int(90) }}'
+        target: '{{ states(''input_number.heating_'' ~ room ~ ''_boost_target'') | float(21) }}'
+        timer_id: timer.heating_{{ room }}_boost
+    - else:
+      - action: timer.start
+        data:
+          duration: '{{ minutes * 60 }}'
+        target:
+          entity_id: '{{ timer_id }}'
+      - action: script.heating_log_decision
+        data:
+          event: boost
+          from_value: 'off'
+          reason: boost to {{ target }}C for {{ minutes }} min
+          room: '{{ room }}'
+          to_value: '{{ target }}'
+      if:
+      - condition: template
+        value_template: '{{ is_state(timer_id, ''active'') }}'
+      then:
+      - action: timer.cancel
+        target:
+          entity_id: '{{ timer_id }}'
+      - action: script.heating_log_decision
+        data:
+          event: boost
+          from_value: 'on'
+          reason: boost cancelled manually
+          room: '{{ room }}'
+          to_value: 'off'
+  heating_log_decision:
+    alias: 'Heating: Log Decision'
+    description: Writes one line of JSON per decision to input_text.heating_decision_log and the logbook.
+      "home" is the number of people home.
+    mode: queued
+    max: 20
+    fields:
+      event:
+        description: Short event name, e.g. target, relay, alarm
+        required: true
+        selector:
+          text:
+            type: text
+      from_value:
+        description: Previous value
+        selector:
+          text:
+            type: text
+      mode_name:
+        description: Room mode at the time
+        selector:
+          text:
+            type: text
+      reason:
+        description: Why, in a few words
+        selector:
+          text:
+            type: text
+      room:
+        description: office, bedroom, bathroom, lounge or system
+        required: true
+        selector:
+          text:
+            type: text
+      room_temp:
+        description: Room temperature at the time
+        selector:
+          text:
+            type: text
+      to_value:
+        description: New value
+        selector:
+          text:
+            type: text
+    sequence:
+    - variables:
+        record: >-
+          {{ {'room': room, 'ev': event, 'from': from_value | default(''), 'to': to_value | default(''),
+          'mode': mode_name | default(''), 'temp': room_temp | default(''), 'home': states('zone.home')
+          | int(0), 'out': states('sensor.heating_outdoor_temperature'), 'why': (reason | default(''))[:60]}
+          }}
+    - action: input_text.set_value
+      data:
+        value: '{{ (record | to_json)[:255] }}'
+      target:
+        entity_id: input_text.heating_decision_log
+    - action: logbook.log
+      data:
+        entity_id: input_text.heating_decision_log
+        message: '{{ record | to_json }}'
+        name: Heating decision
+  heating_notify:
+    alias: 'Heating: notify'
+    description: 'EDIT THIS: replace the action with your own phone, for example notify.mobile_app_your_phone.'
+    mode: queued
+    max: 5
+    fields:
+      title:
+        selector:
+          text:
+            type: text
+      message:
+        selector:
+          text:
+            type: text
+    sequence:
+    - action: persistent_notification.create
+      data:
+        title: '{{ title }}'
+        message: '{{ message }}'
+  heating_load_default_settings:
+    alias: 'Heating: load default settings'
+    description: Run once after installing. Overwrites every heating setting with the values from the
+      author's house.
+    mode: single
+    sequence:
+    - action: input_number.set_value
+      target:
+        entity_id:
+        - input_number.heating_window_open_delay
+      data:
+        value: 2.0
+    - action: input_number.set_value
+      target:
+        entity_id:
+        - input_number.heating_bathroom_dry_margin
+        - input_number.heating_cold_night_threshold
+        - input_number.heating_lounge_door_open_delay
+      data:
+        value: 5.0
+    - action: input_number.set_value
+      target:
+        entity_id:
+        - input_number.heating_upstairs_midday_outdoor_below
+      data:
+        value: 7.0
+    - action: input_number.set_value
+      target:
+        entity_id:
+        - input_number.heating_warm_day_threshold
+      data:
+        value: 7.5
+    - action: input_number.set_value
+      target:
+        entity_id:
+        - input_number.heating_bedroom_evening_outdoor_below
+      data:
+        value: 8.0
+    - action: input_number.set_value
+      target:
+        entity_id:
+        - input_number.heating_frost
+      data:
+        value: 15.0
+    - action: input_number.set_value
+      target:
+        entity_id:
+        - input_number.heating_bathroom_night_floor
+        - input_number.heating_office_night_floor
+      data:
+        value: 16.0
+    - action: input_number.set_value
+      target:
+        entity_id:
+        - input_number.heating_upstairs_yield_floor
+      data:
+        value: 17.0
+    - action: input_number.set_value
+      target:
+        entity_id:
+        - input_number.heating_office_setback
+      data:
+        value: 17.5
+    - action: input_number.set_value
+      target:
+        entity_id:
+        - input_number.heating_bedroom_day
+        - input_number.heating_bedroom_night_floor
+      data:
+        value: 18.0
+    - action: input_number.set_value
+      target:
+        entity_id:
+        - input_number.heating_bathroom_base
+        - input_number.heating_bathroom_morning
+        - input_number.heating_lounge_night
+      data:
+        value: 19.0
+    - action: input_number.set_value
+      target:
+        entity_id:
+        - input_number.heating_bedroom_evening
+      data:
+        value: 20.0
+    - action: input_number.set_value
+      target:
+        entity_id:
+        - input_number.heating_bedroom_pre_bed_warm_day
+      data:
+        value: 20.5
+    - action: input_number.set_value
+      target:
+        entity_id:
+        - input_number.heating_bedroom_pre_bed
+        - input_number.heating_lounge_day
+        - input_number.heating_office_comfort
+        - input_number.heating_upstairs_midday_target
+      data:
+        value: 21.0
+    - action: input_number.set_value
+      target:
+        entity_id:
+        - input_number.heating_bedroom_boost_target
+        - input_number.heating_office_boost_target
+      data:
+        value: 21.5
+    - action: input_number.set_value
+      target:
+        entity_id:
+        - input_number.heating_bathroom_drying_target
+        - input_number.heating_bedroom_pre_bed_cold_night
+        - input_number.heating_lounge_boost_target
+        - input_number.heating_lounge_evening
+      data:
+        value: 22.0
+    - action: input_number.set_value
+      target:
+        entity_id:
+        - input_number.heating_away_hold_hours
+      data:
+        value: 24.0
+    - action: input_number.set_value
+      target:
+        entity_id:
+        - input_number.heating_office_in_use_window
+      data:
+        value: 30.0
+    - action: input_number.set_value
+      target:
+        entity_id:
+        - input_number.heating_bathroom_dry_humidity
+        - input_number.heating_office_boost_minutes
+      data:
+        value: 60.0
+    - action: input_number.set_value
+      target:
+        entity_id:
+        - input_number.heating_bedroom_boost_minutes
+        - input_number.heating_lounge_boost_minutes
+      data:
+        value: 90.0
+    - action: input_datetime.set_datetime
+      target:
+        entity_id:
+        - input_datetime.heating_lounge_early_from
+      data:
+        time: 04:30:00
+    - action: input_datetime.set_datetime
+      target:
+        entity_id:
+        - input_datetime.heating_night_end
+      data:
+        time: 05:00:00
+    - action: input_datetime.set_datetime
+      target:
+        entity_id:
+        - input_datetime.heating_bathroom_morning_start
+        - input_datetime.heating_bedroom_morning_start
+        - input_datetime.heating_lounge_day_start
+      data:
+        time: 06:00:00
+    - action: input_datetime.set_datetime
+      target:
+        entity_id:
+        - input_datetime.heating_office_day_start
+      data:
+        time: 07:00:00
+    - action: input_datetime.set_datetime
+      target:
+        entity_id:
+        - input_datetime.heating_bathroom_morning_end
+      data:
+        time: 09:00:00
+    - action: input_datetime.set_datetime
+      target:
+        entity_id:
+        - input_datetime.heating_upstairs_midday_start
+      data:
+        time: '12:00:00'
+    - action: input_datetime.set_datetime
+      target:
+        entity_id:
+        - input_datetime.heating_lounge_evening_rise
+      data:
+        time: '17:30:00'
+    - action: input_datetime.set_datetime
+      target:
+        entity_id:
+        - input_datetime.heating_bedroom_evening_start
+        - input_datetime.heating_office_day_end
+      data:
+        time: '19:00:00'
+    - action: input_datetime.set_datetime
+      target:
+        entity_id:
+        - input_datetime.heating_bedroom_evening_latest
+      data:
+        time: '19:30:00'
+    - action: input_datetime.set_datetime
+      target:
+        entity_id:
+        - input_datetime.heating_bedroom_pre_bed_start
+      data:
+        time: '20:30:00'
+    - action: input_datetime.set_datetime
+      target:
+        entity_id:
+        - input_datetime.heating_lounge_evening_end
+      data:
+        time: '21:00:00'
+    - action: input_datetime.set_datetime
+      target:
+        entity_id:
+        - input_datetime.heating_night_start
+      data:
+        time: '22:00:00'
+    - action: input_datetime.set_datetime
+      target:
+        entity_id:
+        - input_datetime.heating_bedroom_night_latest
+      data:
+        time: '23:30:00'

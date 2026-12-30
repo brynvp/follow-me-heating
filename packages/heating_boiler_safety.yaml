@@ -1,0 +1,204 @@
+# Boiler relay and alarms. READ THIS FILE BEFORE YOU USE ANYTHING ELSE.
+# The relay may only be on while a valve is open. Do not add a minimum on-time.
+# Also set an auto-off timer in the relay itself (for example 60 minutes): if it
+# loses contact while it is on, Home Assistant cannot switch it off.
+automation:
+- id: heating_boiler_relay_follows_valves
+  alias: Heating boiler relay follows valves
+  description: 'BOILER SAFETY. The relay is on only while a valve reports heating and the master switch
+    is on. It goes off the moment demand ends: there is no minimum on-time, because the radiator circuit
+    may have no other path for the water. Re-checked every 5 minutes and at start-up. The re-check repeats
+    the on command while heat is needed, which restarts the auto-off timer in the relay itself. So give
+    the relay such a timer: it then only runs out when contact is lost.'
+  mode: queued
+  max: 3
+  triggers:
+  - entity_id: binary_sensor.heating_upstairs_demand
+    id: demand
+    trigger: state
+  - entity_id: input_boolean.heating_automation_enabled
+    id: master
+    trigger: state
+  - id: recheck
+    minutes: /5
+    note: Catches missed events and the end of the 5-minute minimum off, and repeats the on command.
+    trigger: time_pattern
+  - event: start
+    id: start
+    trigger: homeassistant
+  actions:
+  - choose:
+    - conditions:
+      - condition: state
+        entity_id: switch.boiler_relay
+        state: 'on'
+      - condition: or
+        conditions:
+        - condition: state
+          entity_id: binary_sensor.heating_upstairs_demand
+          state: 'off'
+        - condition: state
+          entity_id: input_boolean.heating_automation_enabled
+          state: 'off'
+      sequence:
+      - action: switch.turn_off
+        target:
+          entity_id: switch.boiler_relay
+      - action: script.heating_log_decision
+        data:
+          room: system
+          event: relay
+          from_value: 'on'
+          to_value: 'off'
+          reason: '{{ ''master switch off'' if is_state(''input_boolean.heating_automation_enabled'',''off'')
+            else ''no TRV heating'' }}'
+    - conditions:
+      - condition: state
+        entity_id: switch.boiler_relay
+        for:
+          minutes: 5
+        state: 'off'
+      - condition: state
+        entity_id: binary_sensor.heating_upstairs_demand
+        state: 'on'
+      - condition: state
+        entity_id: input_boolean.heating_automation_enabled
+        state: 'on'
+      sequence:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.boiler_relay
+      - action: script.heating_log_decision
+        data:
+          room: system
+          event: relay
+          from_value: 'off'
+          to_value: 'on'
+          reason: >-
+            {{ 'TRV heating: ' ~ (['climate.office_radiator','climate.bedroom_radiator','climate.bathroom_radiator']
+            | select('is_state_attr','hvac_action','heating') | map('replace','climate.','') | map('replace','_radiator','')
+            | join(',')) }}
+    - conditions:
+      - condition: trigger
+        id: recheck
+      - condition: state
+        entity_id: switch.boiler_relay
+        state: 'on'
+      - condition: state
+        entity_id: binary_sensor.heating_upstairs_demand
+        state: 'on'
+      - condition: state
+        entity_id: input_boolean.heating_automation_enabled
+        state: 'on'
+      sequence:
+      - alias: Repeat on, so the auto-off timer in the relay starts again
+        action: switch.turn_on
+        target:
+          entity_id: switch.boiler_relay
+- id: heating_alarms_log_and_protect
+  alias: Heating alarms log and protect
+  description: BOILER SAFETY. Logs every alarm, shows a plain-language notification, sends all but B to
+    a phone, and cuts the relay on alarm C. Runs even when the master switch is off.
+  mode: queued
+  max: 10
+  triggers:
+  - entity_id:
+    - binary_sensor.heating_alarm_a_boiler_running_unexpectedly
+    - binary_sensor.heating_alarm_b_relay_on_without_room_demand
+    - binary_sensor.heating_alarm_c_dead_head_risk
+    - binary_sensor.heating_alarm_d_sensor_stale
+    - binary_sensor.heating_alarm_e_actuator_unavailable
+    - binary_sensor.heating_alarm_f_no_flame_after_relay_on
+    from:
+    - 'off'
+    - unknown
+    id: raise
+    to: 'on'
+    trigger: state
+  - entity_id:
+    - binary_sensor.heating_alarm_a_boiler_running_unexpectedly
+    - binary_sensor.heating_alarm_b_relay_on_without_room_demand
+    - binary_sensor.heating_alarm_c_dead_head_risk
+    - binary_sensor.heating_alarm_d_sensor_stale
+    - binary_sensor.heating_alarm_e_actuator_unavailable
+    - binary_sensor.heating_alarm_f_no_flame_after_relay_on
+    from: 'on'
+    id: clear
+    to: 'off'
+    trigger: state
+  actions:
+  - alias: 'Alarm C: cut the relay first'
+    if:
+    - condition: trigger
+      id: raise
+    - condition: state
+      entity_id: binary_sensor.heating_alarm_c_dead_head_risk
+      state: 'on'
+    - condition: state
+      entity_id: switch.boiler_relay
+      state: 'on'
+    then:
+    - action: switch.turn_off
+      target:
+        entity_id: switch.boiler_relay
+  - alias: Which alarm
+    variables:
+      letter: '{{ trigger.entity_id.split(''heating_alarm_'')[1][0] | upper }}'
+  - alias: Describe the alarm in plain language
+    variables:
+      detail: >-
+        {% set out = namespace(l=[]) %}{% if letter == 'D' %}{% for r in ['office','bedroom','bathroom']
+        %}{% set s = 'sensor.'~r~'_temperature' %}{% if states[s] is none or states(s) in ['unavailable','unknown']
+        %}{% set out.l = out.l + ['the ' ~ r ~ ' thermometer is offline'] %}{% endif %}{% if states('select.'~r~'_radiator_temperature_sensor_select')
+        != 'remote_temperature' %}{% set out.l = out.l + ['the ' ~ r ~ ' radiator valve is using its own
+        built-in sensor instead of the room thermometer (this often happens after a battery change)']
+        %}{% endif %}{% endfor %}{% elif letter == 'E' %}{% for e in ['climate.office_radiator','climate.bedroom_radiator','climate.bathroom_radiator','switch.boiler_relay','climate.lounge_floor']
+        %}{% if states(e) in ['unavailable','unknown'] %}{% set out.l = out.l + [state_attr(e,'friendly_name')
+        ~ ' is offline'] %}{% endif %}{% endfor %}{% endif %}{{ out.l | join('; ') }}
+      explain: >-
+        {{ {'A': 'The boiler flame has been on for 10 minutes while nothing is asking for heat or hot
+        water. Check the boiler display.', 'B': 'The upstairs boiler relay has been on for 5 minutes,
+        but every room is already at least half a degree above its setpoint. Usually a radiator valve
+        reading the wrong temperature: check its temperature source.', 'C': 'The upstairs boiler relay
+        was on while every radiator valve was closed, which risks pumping against shut valves. The relay
+        has been switched off automatically.', 'D': 'One of the heating sensors is missing or not giving
+        trustworthy readings.', 'E': 'A radiator valve, the boiler relay or the floor thermostat has dropped
+        off the network. If it is a valve, its battery may be empty.', 'F': 'The upstairs boiler relay
+        has been on for over 8 minutes and the boiler has not lit. Check the boiler display for a fault
+        code.'}[letter] }}
+      title: >-
+        {{ {'A': 'Boiler running on its own', 'B': 'Boiler on but no room needs heat', 'C': 'Boiler on
+        with all radiator valves shut', 'D': 'Sensor problem', 'E': 'Heating device offline', 'F': 'Boiler
+        did not light'}[letter] }}
+  - action: script.heating_log_decision
+    data:
+      event: alarm
+      from_value: '{{ trigger.from_state.state }}'
+      reason: '{{ letter }} {{ title }}{{ '' - relay cut'' if letter == ''C'' and trigger.id == ''raise''
+        else '''' }}'
+      room: system
+      to_value: '{{ trigger.to_state.state }}'
+  - else:
+    - action: persistent_notification.dismiss
+      data:
+        notification_id: '{{ trigger.entity_id }}'
+    if:
+    - condition: trigger
+      id: raise
+    then:
+    - action: persistent_notification.create
+      data:
+        message: '{{ explain }}{% if detail %} What I found: {{ detail }}.{% endif %} Raised at {{ now().strftime(''%H:%M'')
+          }}.'
+        notification_id: '{{ trigger.entity_id }}'
+        title: 'Heating alarm {{ letter }}: {{ title }}'
+    - alias: All alarms except B also go to the phone
+      if:
+      - condition: template
+        value_template: '{{ letter in [''A'', ''C'', ''D'', ''E'', ''F''] }}'
+      then:
+      - action: script.heating_notify
+        continue_on_error: true
+        data:
+          title: 'Heating alarm {{ letter }}: {{ title }}'
+          message: '{{ explain }}{% if detail %} What I found: {{ detail }}.{% endif %}'

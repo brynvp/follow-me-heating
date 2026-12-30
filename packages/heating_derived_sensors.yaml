@@ -1,0 +1,45 @@
+# Humidity rate (detects a shower), the 24-hour outdoor average, and the gas and boiler
+# totals for the dashboard. No gas meter in Home Assistant? Delete the utility_meter part.
+sensor:
+- platform: derivative
+  name: Heating bathroom humidity rate
+  unique_id: heating_bathroom_humidity_rate
+  source: sensor.bathroom_humidity
+  round: 2
+  unit_time: min
+  time_window: 00:03:00
+- platform: statistics
+  name: Heating outdoor average 24h
+  unique_id: heating_outdoor_average_24h
+  entity_id: sensor.heating_outdoor_temperature
+  state_characteristic: average_linear
+  sampling_size: 5000
+  max_age:
+    hours: 24
+  keep_last_sample: true
+  precision: 1
+- platform: history_stats
+  name: Heating boiler flame today
+  unique_id: heating_boiler_flame_today
+  entity_id: binary_sensor.opentherm_flame_state
+  state: 'on'
+  type: time
+  start: '{{ today_at() }}'
+  end: '{{ now() }}'
+- platform: history_stats
+  name: Heating upstairs relay today
+  unique_id: heating_upstairs_relay_today
+  entity_id: switch.boiler_relay
+  state: 'on'
+  type: time
+  start: '{{ today_at() }}'
+  end: '{{ now() }}'
+utility_meter:
+  heating_gas_today:
+    name: Heating gas today
+    source: sensor.gas_meter_total
+    cycle: daily
+  heating_gas_this_week:
+    name: Heating gas this week
+    source: sensor.gas_meter_total
+    cycle: weekly

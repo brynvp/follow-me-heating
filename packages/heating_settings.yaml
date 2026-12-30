@@ -1,0 +1,453 @@
+# All settings, switches and timers. Nothing here needs editing: after the first start,
+# run script.heating_load_default_settings once, then change values in the UI.
+# Everything starts switched off.
+input_boolean:
+  heating_automation_enabled:
+    name: Heating Automation Enabled
+    icon: mdi:power
+  heating_away_extended:
+    name: Heating away extended
+    icon: mdi:home-clock-outline
+  heating_bathroom_drying:
+    name: Heating bathroom drying
+    icon: mdi:water-off
+  heating_bathroom_live:
+    name: Heating Bathroom Live
+    icon: mdi:play-circle-outline
+  heating_bathroom_manual_hold:
+    name: Heating bathroom manual hold
+    icon: mdi:hand-back-right
+  heating_bedroom_cold_night:
+    name: Heating bedroom cold night
+    icon: mdi:snowflake-thermometer
+  heating_bedroom_live:
+    name: Heating Bedroom Live
+    icon: mdi:play-circle-outline
+  heating_bedroom_manual_hold:
+    name: Heating bedroom manual hold
+    icon: mdi:hand-back-right
+  heating_bedroom_warm_day:
+    name: Heating bedroom warm day
+    icon: mdi:weather-partly-cloudy
+  heating_lounge_early_start:
+    name: Heating lounge early start
+    icon: mdi:weather-sunset-up
+  heating_lounge_live:
+    name: Heating Lounge Live
+    icon: mdi:play-circle-outline
+  heating_lounge_manual_hold:
+    name: Heating lounge manual hold
+    icon: mdi:hand-back-right
+  heating_office_live:
+    name: Heating Office Live
+    icon: mdi:play-circle-outline
+  heating_office_manual_hold:
+    name: Heating office manual hold
+    icon: mdi:hand-back-right
+input_datetime:
+  heating_away_since:
+    name: Heating away since
+    has_date: true
+    has_time: true
+    icon: mdi:home-export-outline
+  heating_bathroom_morning_end:
+    name: Heating Bathroom Morning End
+    has_date: false
+    has_time: true
+    icon: mdi:clock-end
+  heating_bathroom_morning_start:
+    name: Heating Bathroom Morning Start
+    has_date: false
+    has_time: true
+    icon: mdi:clock-start
+  heating_bedroom_evening_latest:
+    name: Heating bedroom evening latest
+    has_date: false
+    has_time: true
+    icon: mdi:clock-alert
+  heating_bedroom_evening_start:
+    name: Heating bedroom evening start
+    has_date: false
+    has_time: true
+    icon: mdi:clock-start
+  heating_bedroom_morning_start:
+    name: Heating bedroom morning start
+    has_date: false
+    has_time: true
+    icon: mdi:weather-sunset-up
+  heating_bedroom_night_latest:
+    name: Heating bedroom night latest
+    has_date: false
+    has_time: true
+    icon: mdi:weather-night
+  heating_bedroom_pre_bed_start:
+    name: Heating Bedroom Pre-bed Start
+    has_date: false
+    has_time: true
+    icon: mdi:bed-clock
+  heating_ha_started:
+    name: Heating HA started
+    has_date: true
+    has_time: true
+    icon: mdi:restart
+  heating_lounge_day_start:
+    name: Heating Lounge Day Start
+    has_date: false
+    has_time: true
+    icon: mdi:clock-start
+  heating_lounge_early_from:
+    name: Heating lounge early from
+    has_date: false
+    has_time: true
+  heating_lounge_evening_end:
+    name: Heating Lounge Evening End
+    has_date: false
+    has_time: true
+    icon: mdi:clock-end
+  heating_lounge_evening_rise:
+    name: Heating Lounge Evening Rise
+    has_date: false
+    has_time: true
+    icon: mdi:clock-start
+  heating_night_end:
+    name: Heating Night End
+    has_date: false
+    has_time: true
+    icon: mdi:weather-sunset-up
+  heating_night_start:
+    name: Heating Night Start
+    has_date: false
+    has_time: true
+    icon: mdi:weather-night
+  heating_office_day_end:
+    name: Heating Office Day End
+    has_date: false
+    has_time: true
+    icon: mdi:clock-end
+  heating_office_day_start:
+    name: Heating Office Day Start
+    has_date: false
+    has_time: true
+    icon: mdi:clock-start
+  heating_upstairs_midday_start:
+    name: Heating upstairs midday start
+    has_date: false
+    has_time: true
+    icon: mdi:clock-start
+input_number:
+  heating_away_hold_hours:
+    name: Heating away hold hours
+    min: 1
+    max: 96
+    step: 1
+    mode: box
+    unit_of_measurement: h
+    icon: mdi:timer-outline
+  heating_bathroom_base:
+    name: Heating Bathroom Base
+    min: 5
+    max: 25
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:thermometer-low
+  heating_bathroom_dry_humidity:
+    name: Heating bathroom dry humidity
+    min: 45
+    max: 75
+    step: 1
+    mode: box
+    unit_of_measurement: '%'
+    icon: mdi:water-percent
+  heating_bathroom_dry_margin:
+    name: Heating bathroom dry margin
+    min: 1
+    max: 15
+    step: 1
+    mode: box
+    unit_of_measurement: '%'
+    icon: mdi:water-percent-alert
+  heating_bathroom_drying_target:
+    name: Heating bathroom drying target
+    min: 17
+    max: 25
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:thermometer-water
+  heating_bathroom_morning:
+    name: Heating Bathroom Morning
+    min: 5
+    max: 25
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:shower
+  heating_bathroom_night_floor:
+    name: Heating Bathroom Night Floor
+    min: 5
+    max: 25
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:snowflake-thermometer
+  heating_bedroom_boost_minutes:
+    name: Heating bedroom boost minutes
+    min: 15
+    max: 180
+    step: 15
+    mode: box
+    unit_of_measurement: min
+    icon: mdi:timer-outline
+  heating_bedroom_boost_target:
+    name: Heating bedroom boost target
+    min: 15
+    max: 25
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:thermometer-chevron-up
+  heating_bedroom_day:
+    name: Heating Bedroom Day
+    min: 5
+    max: 25
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:thermometer-low
+  heating_bedroom_evening:
+    name: Heating bedroom evening
+    min: 15
+    max: 23
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:bed-clock
+  heating_bedroom_evening_outdoor_below:
+    name: Heating bedroom evening outdoor below
+    min: -10
+    max: 20
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:thermometer-snowflake
+  heating_bedroom_night_floor:
+    name: Heating Bedroom Night Floor
+    min: 5
+    max: 25
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:snowflake-thermometer
+  heating_bedroom_pre_bed:
+    name: Heating Bedroom Pre-bed
+    min: 5
+    max: 25
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:bed
+  heating_bedroom_pre_bed_cold_night:
+    name: Heating Bedroom Pre-bed Cold Night
+    min: 5
+    max: 25
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:bed
+  heating_bedroom_pre_bed_warm_day:
+    name: Heating Bedroom Pre-bed Warm Day
+    min: 5
+    max: 25
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:bed
+  heating_cold_night_threshold:
+    name: Heating Cold Night Threshold
+    min: -10
+    max: 15
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:thermometer-alert
+  heating_frost:
+    name: Heating Frost
+    min: 5
+    max: 20
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:snowflake
+  heating_lounge_boost_minutes:
+    name: Heating lounge boost minutes
+    min: 15
+    max: 180
+    step: 15
+    mode: box
+    unit_of_measurement: min
+    icon: mdi:timer-outline
+  heating_lounge_boost_target:
+    name: Heating lounge boost target
+    min: 15
+    max: 25
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:thermometer-chevron-up
+  heating_lounge_day:
+    name: Heating Lounge Day
+    min: 5
+    max: 25
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:sofa
+  heating_lounge_door_open_delay:
+    name: Heating lounge door open delay
+    min: 1
+    max: 30
+    step: 1
+    mode: box
+    unit_of_measurement: min
+    icon: mdi:door-open
+  heating_lounge_evening:
+    name: Heating Lounge Evening
+    min: 5
+    max: 25
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:sofa
+  heating_lounge_night:
+    name: Heating Lounge Night
+    min: 5
+    max: 25
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:weather-night
+  heating_office_boost_minutes:
+    name: Heating office boost minutes
+    min: 15
+    max: 240
+    step: 15
+    mode: box
+    unit_of_measurement: min
+    icon: mdi:timer-outline
+  heating_office_boost_target:
+    name: Heating office boost target
+    min: 15
+    max: 24
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:thermometer-chevron-up
+  heating_office_comfort:
+    name: Heating Office Comfort
+    min: 5
+    max: 25
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:thermometer
+  heating_office_in_use_window:
+    name: Heating Office In-use Window
+    min: 15
+    max: 180
+    step: 5
+    mode: box
+    unit_of_measurement: min
+    icon: mdi:timer-outline
+  heating_office_night_floor:
+    name: Heating Office Night Floor
+    min: 5
+    max: 25
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:snowflake-thermometer
+  heating_office_setback:
+    name: Heating Office Setback
+    min: 5
+    max: 25
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:thermometer-low
+  heating_upstairs_midday_outdoor_below:
+    name: Heating upstairs midday outdoor below
+    min: -10
+    max: 20
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:thermometer-snowflake
+  heating_upstairs_midday_target:
+    name: Heating upstairs midday target
+    min: 15
+    max: 23
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:thermometer-chevron-up
+  heating_upstairs_yield_floor:
+    name: Heating upstairs yield floor
+    min: 12
+    max: 21
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:thermometer-chevron-down
+  heating_warm_day_threshold:
+    name: Heating Warm Day Threshold
+    min: 0
+    max: 20
+    step: 0.5
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:thermometer-high
+  heating_window_open_delay:
+    name: Heating window open delay
+    min: 1
+    max: 15
+    step: 1
+    mode: box
+    unit_of_measurement: min
+    icon: mdi:window-open-variant
+timer:
+  heating_bathroom_drying_maximum:
+    name: Heating bathroom drying maximum
+    icon: mdi:timer-alert
+    restore: true
+    duration: '2:00:00'
+  heating_bathroom_drying_minimum:
+    name: Heating bathroom drying minimum
+    icon: mdi:timer-sand
+    restore: true
+    duration: 0:45:00
+  heating_bedroom_boost:
+    name: Heating bedroom boost
+    icon: mdi:fire
+    restore: true
+    duration: '1:30:00'
+  heating_lounge_boost:
+    name: Heating lounge boost
+    icon: mdi:fire
+    restore: true
+    duration: '1:30:00'
+  heating_office_boost:
+    name: Heating office boost
+    icon: mdi:fire
+    restore: true
+    duration: '1:00:00'
+  heating_upstairs_midday_boost:
+    name: Heating upstairs midday boost
+    icon: mdi:weather-sunny-alert
+    restore: true
+    duration: '1:30:00'
+input_text:
+  heating_decision_log:
+    name: Heating decision log
+    icon: mdi:notebook-outline
+    max: 255

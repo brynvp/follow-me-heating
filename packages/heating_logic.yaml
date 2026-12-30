@@ -1,0 +1,325 @@
+# The brain: one mode per room, one target per mode, plus presence, windows and alarms.
+# Each room's mode is a list of rules read from the top; the first match wins.
+template:
+- sensor:
+  - name: Heating outdoor temperature
+    unique_id: heating_outdoor_temperature
+    default_entity_id: sensor.heating_outdoor_temperature
+    device_class: temperature
+    unit_of_measurement: °C
+    state_class: measurement
+    state: >-
+      {% set s = states.sensor.local_weather_station_temperature %}{% set k = state_attr('weather.home','temperature')
+      %}{% set f = state_attr('weather.home_backup','temperature') %}{% set a = states('sensor.outdoor_temperature_backup')
+      %}{% if s is not none and is_number(s.state) and (now() - s.last_reported).total_seconds() < 900
+      %}{{ s.state | float }}{% elif is_number(k) %}{{ k | float }}{% elif is_number(f) %}{{ f | float
+      }}{% elif is_number(a) %}{{ a | float }}{% else %}{{ none }}{% endif %}
+  - name: Heating office mode
+    unique_id: heating_office_mode
+    default_entity_id: sensor.heating_office_mode
+    state: >-
+      {% set c = states.binary_sensor.heating_office_door_steady %}{% set win = c is not none and c.state
+      == 'on' and (now() - c.last_changed).total_seconds() >= (states('input_number.heating_window_open_delay')
+      | float(2)) * 60 %}{% set t = now().strftime('%H:%M:%S') %}{% set ns = states('input_datetime.heating_night_start')
+      %}{% set ne = states('input_datetime.heating_night_end') %}{% set night = (t >= ns or t < ne) if
+      ns > ne else (ns <= t and t < ne) %}{% set ds = states('input_datetime.heating_office_day_start')
+      %}{% set de = states('input_datetime.heating_office_day_end') %}{% set pir = 'binary_sensor.office_presence'
+      %}{% set w = states('input_number.heating_office_in_use_window') | float(60) %}{% set st = as_datetime(states('input_datetime.heating_ha_started'),
+      none) %}{% set started = st | as_local if st is not none else none %}{% set p = states[pir] %}{%
+      set recent = is_state(pir,'on') or (p is not none and (now() - p.last_changed).total_seconds() <
+      w * 60 and (started is none or p.last_changed > started + timedelta(minutes=2))) %}{% set home =
+      states('zone.home') | int(1) > 0 %}{% if is_state('input_boolean.heating_away_extended','on') %}frost{%
+      elif win %}window{% elif is_state('binary_sensor.heating_away_far','on') or is_state('binary_sensor.heating_away_abroad','on')
+      %}away{% elif is_state('timer.heating_office_boost','active') %}boost{% elif is_state('timer.heating_upstairs_midday_boost','active')
+      %}midday{% elif night %}night{% elif is_state('binary_sensor.heating_away_short','on') %}setback{%
+      elif home and ds <= t and t < de and recent %}comfort{% else %}setback{% endif %}
+  - name: Heating bedroom mode
+    unique_id: heating_bedroom_mode
+    default_entity_id: sensor.heating_bedroom_mode
+    state: >-
+      {% set c = states.binary_sensor.heating_bedroom_window_steady %}{% set win = c is not none and c.state
+      == 'on' and (now() - c.last_changed).total_seconds() >= (states('input_number.heating_window_open_delay')
+      | float(2)) * 60 %}{% set t = now().strftime('%H:%M:%S') %}{% set ms = states('input_datetime.heating_bedroom_morning_start')
+      %}{% set ps = states('input_datetime.heating_bedroom_pre_bed_start') %}{% set nl = states('input_datetime.heating_bedroom_night_latest')
+      %}{% set nl = '23:30:00' if nl[2:3] != ':' else (nl if nl > ps else '24:00:00') %}{% set es = states('input_datetime.heating_bedroom_evening_start')
+      %}{% set el = states('input_datetime.heating_bedroom_evening_latest') %}{% set ot = states('sensor.heating_outdoor_temperature')
+      | float(none) %}{% set cold_out = ot is not none and ot <= states('input_number.heating_bedroom_evening_outdoor_below')
+      | float(8) %}{% set lt = state_attr('climate.lounge_floor','current_temperature') | float(none)
+      %}{% set ltg = states('sensor.heating_lounge_intended_target') | float(none) %}{% set lounge_ok
+      = lt is not none and ltg is not none and lt >= ltg - 0.2 %}{% set lights = 'binary_sensor.heating_bedroom_lights_on'
+      %}{% set lux_dark = is_state(lights,'off') and states[lights] is not none and states[lights].last_changed
+      > today_at(ps) %}{% set b = states.light.bedroom_bulb %}{% set bulb_off = b is not none and b.state
+      in ['off','unavailable'] and b.last_changed > today_at(ps) %}{% set went_dark = lux_dark or bulb_off
+      %}{% set cold = is_state('input_boolean.heating_bedroom_cold_night','on') %}{% if is_state('input_boolean.heating_away_extended','on')
+      %}frost{% elif win %}window{% elif is_state('binary_sensor.heating_away_far','on') or is_state('binary_sensor.heating_away_abroad','on')
+      %}away{% elif is_state('timer.heating_bedroom_boost','active') %}boost{% elif is_state('timer.heating_upstairs_midday_boost','active')
+      %}midday{% elif is_state('binary_sensor.heating_away_short','on') %}day{% elif t >= es and t < ps
+      and (this.state == 'evening' or (cold_out and (lounge_ok or t >= el))) %}evening{% elif t >= ps
+      %}{% if went_dark or t >= nl %}night{% elif cold %}prebed_cold{% else %}prebed{% endif %}{% elif
+      t < ms %}night{% else %}day{% endif %}
+  - name: Heating bathroom mode
+    unique_id: heating_bathroom_mode
+    default_entity_id: sensor.heating_bathroom_mode
+    state: >-
+      {% set t = now().strftime('%H:%M:%S') %}{% set ns = states('input_datetime.heating_night_start')
+      %}{% set ne = states('input_datetime.heating_night_end') %}{% set night = (t >= ns or t < ne) if
+      ns > ne else (ns <= t and t < ne) %}{% set ms = states('input_datetime.heating_bathroom_morning_start')
+      %}{% set me = states('input_datetime.heating_bathroom_morning_end') %}{% set d = states.input_boolean.heating_bathroom_drying
+      %}{% set showered = d is not none and d.last_changed > today_at('00:00') %}{% if is_state('input_boolean.heating_away_extended','on')
+      %}frost{% elif is_state('binary_sensor.heating_away_far','on') or is_state('binary_sensor.heating_away_abroad','on')
+      %}away{% elif is_state('input_boolean.heating_bathroom_drying','on') %}drying{% elif is_state('timer.heating_upstairs_midday_boost','active')
+      and not showered %}midday{% elif night %}night{% elif ms <= t and t < me %}morning{% else %}base{%
+      endif %}
+  - name: Heating lounge mode
+    unique_id: heating_lounge_mode
+    default_entity_id: sensor.heating_lounge_mode
+    state: >-
+      {% set c = states.binary_sensor.heating_lounge_window_steady %}{% set w1 = c is not none and c.state
+      == 'on' and (now() - c.last_changed).total_seconds() >= (states('input_number.heating_window_open_delay')
+      | float(2)) * 60 %}{% set c = states.binary_sensor.heating_lounge_door_steady %}{% set w2 = c is
+      not none and c.state == 'on' and (now() - c.last_changed).total_seconds() >= (states('input_number.heating_lounge_door_open_delay')
+      | float(5)) * 60 %}{% set win = w1 or w2 %}{% set t = now().strftime('%H:%M:%S') %}{% set lds =
+      states('input_datetime.heating_lounge_day_start') %}{% set er = states('input_datetime.heating_lounge_evening_rise')
+      %}{% set ee = states('input_datetime.heating_lounge_evening_end') %}{% set home = states('zone.home')
+      | int(1) > 0 %}{% if is_state('input_boolean.heating_away_extended','on') %}frost{% elif win %}window{%
+      elif is_state('binary_sensor.heating_away_far','on') or is_state('binary_sensor.heating_away_abroad','on')
+      %}away{% elif is_state('timer.heating_lounge_boost','active') %}boost{% elif t >= ee %}night{% elif
+      t < lds and is_state('input_boolean.heating_lounge_early_start','off') %}night{% elif er <= t and
+      home %}evening{% else %}day{% endif %}
+  - name: Heating office intended target
+    unique_id: heating_office_intended_target
+    default_entity_id: sensor.heating_office_intended_target
+    device_class: temperature
+    unit_of_measurement: °C
+    state_class: measurement
+    state: >-
+      {% set m = states('sensor.heating_office_mode') %}{% set map = {'comfort':'input_number.heating_office_comfort','setback':'input_number.heating_office_setback','night':'input_number.heating_office_night_floor','boost':'input_number.heating_office_boost_target','midday':'input_number.heating_upstairs_midday_target','away':'input_number.heating_office_night_floor','frost':'input_number.heating_frost','window':'input_number.heating_frost'}
+      %}{{ states(map[m]) | float if m in map else none }}
+  - name: Heating bedroom intended target
+    unique_id: heating_bedroom_intended_target
+    default_entity_id: sensor.heating_bedroom_intended_target
+    device_class: temperature
+    unit_of_measurement: °C
+    state_class: measurement
+    state: >-
+      {% set m = states('sensor.heating_bedroom_mode') %}{% set prebed = 'input_number.heating_bedroom_pre_bed_warm_day'
+      if is_state('input_boolean.heating_bedroom_warm_day','on') else 'input_number.heating_bedroom_pre_bed'
+      %}{% set map = {'prebed':prebed,'prebed_cold':'input_number.heating_bedroom_pre_bed_cold_night','evening':'input_number.heating_bedroom_evening','day':'input_number.heating_bedroom_day','night':'input_number.heating_bedroom_night_floor','boost':'input_number.heating_bedroom_boost_target','midday':'input_number.heating_upstairs_midday_target','away':'input_number.heating_bedroom_night_floor','frost':'input_number.heating_frost','window':'input_number.heating_frost'}
+      %}{{ states(map[m]) | float if m in map else none }}
+  - name: Heating bathroom intended target
+    unique_id: heating_bathroom_intended_target
+    default_entity_id: sensor.heating_bathroom_intended_target
+    device_class: temperature
+    unit_of_measurement: °C
+    state_class: measurement
+    state: >-
+      {% set m = states('sensor.heating_bathroom_mode') %}{% set map = {'morning':'input_number.heating_bathroom_morning','base':'input_number.heating_bathroom_base','night':'input_number.heating_bathroom_night_floor','drying':'input_number.heating_bathroom_drying_target','midday':'input_number.heating_upstairs_midday_target','away':'input_number.heating_bathroom_night_floor','frost':'input_number.heating_frost'}
+      %}{{ states(map[m]) | float if m in map else none }}
+  - name: Heating lounge intended target
+    unique_id: heating_lounge_intended_target
+    default_entity_id: sensor.heating_lounge_intended_target
+    device_class: temperature
+    unit_of_measurement: °C
+    state_class: measurement
+    state: >-
+      {% set m = states('sensor.heating_lounge_mode') %}{% set map = {'day':'input_number.heating_lounge_day','evening':'input_number.heating_lounge_evening','night':'input_number.heating_lounge_night','boost':'input_number.heating_lounge_boost_target','away':'input_number.heating_lounge_night','frost':'input_number.heating_frost','window':'input_number.heating_frost'}
+      %}{{ states(map[m]) | float if m in map else none }}
+  - name: Heating office shadow target
+    unique_id: heating_office_shadow_target
+    default_entity_id: sensor.heating_office_shadow_target
+    device_class: temperature
+    unit_of_measurement: °C
+    state_class: measurement
+    state: >-
+      {% set i = states('sensor.heating_office_intended_target') | float(none) %}{% set f = states('input_number.heating_upstairs_yield_floor')
+      | float(17) %}{% if is_state('input_boolean.heating_office_manual_hold','on') %}{{ state_attr('climate.office_radiator','temperature')
+      | float(none) }}{% elif i is none %}{{ none }}{% elif is_state('binary_sensor.heating_lounge_priority','on')
+      %}{{ [i, f] | min }}{% else %}{{ i }}{% endif %}
+  - name: Heating bedroom shadow target
+    unique_id: heating_bedroom_shadow_target
+    default_entity_id: sensor.heating_bedroom_shadow_target
+    device_class: temperature
+    unit_of_measurement: °C
+    state_class: measurement
+    state: >-
+      {% set i = states('sensor.heating_bedroom_intended_target') | float(none) %}{% set f = states('input_number.heating_upstairs_yield_floor')
+      | float(17) %}{% if is_state('input_boolean.heating_bedroom_manual_hold','on') %}{{ state_attr('climate.bedroom_radiator','temperature')
+      | float(none) }}{% elif i is none %}{{ none }}{% elif is_state('binary_sensor.heating_lounge_priority','on')
+      %}{{ [i, f] | min }}{% else %}{{ i }}{% endif %}
+  - name: Heating bathroom shadow target
+    unique_id: heating_bathroom_shadow_target
+    default_entity_id: sensor.heating_bathroom_shadow_target
+    device_class: temperature
+    unit_of_measurement: °C
+    state_class: measurement
+    state: >-
+      {% set i = states('sensor.heating_bathroom_intended_target') | float(none) %}{% set f = states('input_number.heating_upstairs_yield_floor')
+      | float(17) %}{% if is_state('input_boolean.heating_bathroom_manual_hold','on') %}{{ state_attr('climate.bathroom_radiator','temperature')
+      | float(none) }}{% elif i is none %}{{ none }}{% elif is_state('binary_sensor.heating_lounge_priority','on')
+      %}{{ [i, f] | min }}{% else %}{{ i }}{% endif %}
+  - name: Heating lounge shadow target
+    unique_id: heating_lounge_shadow_target
+    default_entity_id: sensor.heating_lounge_shadow_target
+    device_class: temperature
+    unit_of_measurement: °C
+    state_class: measurement
+    state: >-
+      {% set i = states('sensor.heating_lounge_intended_target') | float(none) %}{% if is_state('input_boolean.heating_lounge_manual_hold','on')
+      %}{{ state_attr('climate.lounge_floor','temperature') | float(none) }}{% else %}{{ i }}{% endif
+      %}
+- binary_sensor:
+  - name: Heating upstairs demand
+    unique_id: heating_upstairs_demand
+    default_entity_id: binary_sensor.heating_upstairs_demand
+    device_class: heat
+    delay_on:
+      seconds: 30
+    state: >-
+      {{ ['climate.office_radiator','climate.bedroom_radiator','climate.bathroom_radiator'] | reject('is_state',
+      ['off','unavailable','unknown']) | map('state_attr','hvac_action') | select('eq','heating') | list
+      | count > 0 }}
+  - name: Heating away short
+    unique_id: heating_away_short
+    default_entity_id: binary_sensor.heating_away_short
+    delay_on:
+      hours: 2
+    state: '{{ states(''zone.home'') | int(1) == 0 }}'
+  - name: Heating away far
+    unique_id: heating_away_far
+    default_entity_id: binary_sensor.heating_away_far
+    delay_on:
+      minutes: 15
+    state: '{{ states(''zone.local_area'') | int(1) == 0 }}'
+  - name: Heating away abroad
+    unique_id: heating_away_abroad
+    default_entity_id: binary_sensor.heating_away_abroad
+    delay_on:
+      minutes: 15
+    state: '{{ states(''zone.home_country'') | int(1) == 0 }}'
+  - name: Heating bedroom lights on
+    unique_id: heating_bedroom_lights_on
+    default_entity_id: binary_sensor.heating_bedroom_lights_on
+    device_class: light
+    delay_off:
+      minutes: 10
+    state: '{{ states(''sensor.bedroom_lux'') | float(0) > 10 }}'
+  - name: Heating alarm a boiler running unexpectedly
+    unique_id: heating_alarm_a_boiler_running_unexpectedly
+    default_entity_id: binary_sensor.heating_alarm_a_boiler_running_unexpectedly
+    device_class: problem
+    delay_on:
+      minutes: 10
+    state: >-
+      {{ is_state('binary_sensor.opentherm_flame_state','on') and is_state('switch.boiler_relay','off')
+      and is_state('binary_sensor.opentherm_heating','off') and is_state('binary_sensor.opentherm_dhw_state','off')
+      }}
+  - name: Heating alarm b relay on without room demand
+    unique_id: heating_alarm_b_relay_on_without_room_demand
+    default_entity_id: binary_sensor.heating_alarm_b_relay_on_without_room_demand
+    device_class: problem
+    delay_on:
+      minutes: 5
+    state: >-
+      {% set ns = namespace(n=0) %}{% for r in ['office','bedroom','bathroom'] %}{% set t = states('sensor.'~r~'_temperature')
+      | float(99) %}{% set sp = state_attr('climate.'~r~'_radiator','temperature') | float(0) %}{% if
+      states('climate.'~r~'_radiator') not in ['off','unavailable','unknown'] and t < sp + 0.5 %}{% set
+      ns.n = ns.n + 1 %}{% endif %}{% endfor %}{{ is_state('switch.boiler_relay','on') and ns.n == 0 }}
+  - name: Heating alarm c dead-head risk
+    unique_id: heating_alarm_c_dead_head_risk
+    default_entity_id: binary_sensor.heating_alarm_c_dead_head_risk
+    device_class: problem
+    delay_on:
+      minutes: 1
+    state: >-
+      {{ is_state('switch.boiler_relay','on') and (['climate.office_radiator','climate.bedroom_radiator','climate.bathroom_radiator']
+      | map('state_attr','hvac_action') | select('eq','heating') | list | count == 0) }}
+  - name: Heating alarm d sensor stale
+    unique_id: heating_alarm_d_sensor_stale
+    default_entity_id: binary_sensor.heating_alarm_d_sensor_stale
+    device_class: problem
+    delay_on:
+      minutes: 5
+    state: >-
+      {% set ns = namespace(bad=0) %}{% for r in ['office','bedroom','bathroom'] %}{% set s = 'sensor.'~r~'_temperature'
+      %}{% if states[s] is none or states(s) in ['unavailable','unknown'] %}{% set ns.bad = ns.bad + 1
+      %}{% endif %}{% if states('select.'~r~'_radiator_temperature_sensor_select') != 'remote_temperature'
+      %}{% set ns.bad = ns.bad + 1 %}{% endif %}{% endfor %}{{ ns.bad > 0 }}
+  - name: Heating alarm e actuator unavailable
+    unique_id: heating_alarm_e_actuator_unavailable
+    default_entity_id: binary_sensor.heating_alarm_e_actuator_unavailable
+    device_class: problem
+    delay_on:
+      minutes: 10
+    state: >-
+      {{ ['climate.office_radiator','climate.bedroom_radiator','climate.bathroom_radiator','switch.boiler_relay','climate.lounge_floor']
+      | select('is_state',['unavailable','unknown']) | list | count > 0 }}
+  - name: Heating alarm f no flame after relay on
+    unique_id: heating_alarm_f_no_flame_after_relay_on
+    default_entity_id: binary_sensor.heating_alarm_f_no_flame_after_relay_on
+    device_class: problem
+    state: >-
+      {% set r = states.switch.boiler_relay %}{% set f = states.binary_sensor.opentherm_flame_state %}{{
+      r is not none and f is not none and r.state == 'on' and f.state == 'off' and (now() - r.last_changed).total_seconds()
+      > 480 and f.last_changed < r.last_changed and (now() - f.last_changed).total_seconds() > 900 }}
+  - name: Heating lounge early up
+    unique_id: heating_lounge_early_up
+    default_entity_id: binary_sensor.heating_lounge_early_up
+    device_class: occupancy
+    delay_on:
+      minutes: 10
+    state: >-
+      {% set t = now().strftime('%H:%M:%S') %}{{ states('input_datetime.heating_lounge_early_from') <=
+      t < states('input_datetime.heating_lounge_day_start') and (is_state('binary_sensor.lounge_presence','on')
+      or is_state('binary_sensor.lounge_presence_2','on')) and is_state('binary_sensor.bedroom_presence','off')
+      }}
+  - name: Heating bathroom dry
+    unique_id: heating_bathroom_dry
+    default_entity_id: binary_sensor.heating_bathroom_dry
+    state: >-
+      {% set b = states('sensor.bathroom_humidity') | float(100) %}{% set ref = states('sensor.bedroom_humidity')
+      | float(none) %}{% if ref is none %}{% set ref = states('sensor.office_humidity') | float(none)
+      %}{% endif %}{% set m = states('input_number.heating_bathroom_dry_margin') | float(5) %}{% set lvl
+      = states('input_number.heating_bathroom_dry_humidity') | float(60) %}{{ b < lvl or (ref is not none
+      and b <= ref + m) }}
+  - name: Heating lounge window steady
+    unique_id: heating_lounge_window_steady
+    default_entity_id: binary_sensor.heating_lounge_window_steady
+    device_class: window
+    delay_off:
+      seconds: 30
+    state: '{{ is_state(''binary_sensor.lounge_window_contact'', ''on'') }}'
+  - name: Heating lounge door steady
+    unique_id: heating_lounge_door_steady
+    default_entity_id: binary_sensor.heating_lounge_door_steady
+    device_class: door
+    delay_off:
+      seconds: 30
+    state: '{{ is_state(''binary_sensor.lounge_door_contact'', ''on'') }}'
+  - name: Heating office door steady
+    unique_id: heating_office_door_steady
+    default_entity_id: binary_sensor.heating_office_door_steady
+    device_class: door
+    delay_off:
+      seconds: 30
+    state: '{{ is_state(''binary_sensor.office_door_contact'', ''on'') }}'
+  - name: Heating bedroom window steady
+    unique_id: heating_bedroom_window_steady
+    default_entity_id: binary_sensor.heating_bedroom_window_steady
+    device_class: window
+    delay_off:
+      seconds: 30
+    state: '{{ is_state(''binary_sensor.bedroom_window_contact'', ''on'') }}'
+  - name: Heating lounge priority
+    unique_id: heating_lounge_priority
+    default_entity_id: binary_sensor.heating_lounge_priority
+    state: >-
+      {% set t = state_attr('climate.lounge_floor','current_temperature') | float(none) %}{% set tgt =
+      states('sensor.heating_lounge_intended_target') | float(none) %}{% set lp = [states.binary_sensor.lounge_presence,
+      states.binary_sensor.lounge_presence_2] | reject('none') | list %}{% set up = [states.binary_sensor.bedroom_presence,
+      states.binary_sensor.office_presence] | reject('none') | list %}{% set l_on = lp | selectattr('state','eq','on')
+      | list | count > 0 %}{% set u_on = up | selectattr('state','eq','on') | list | count > 0 %}{% set
+      ds = lp | map(attribute='last_changed') | max if lp else none %}{% set us = up | map(attribute='last_changed')
+      | max if up else none %}{% set down = states('zone.home') | int(1) > 0 and not u_on and (l_on or
+      (ds is not none and us is not none and ds > us)) %}{% set ok = down and states('sensor.heating_lounge_mode')
+      in ['day','evening','boost'] and t is not none and tgt is not none %}{% if not ok %}false{% elif
+      this.state == 'on' %}{{ t < tgt }}{% else %}{{ t <= tgt - 0.3 }}{% endif %}
