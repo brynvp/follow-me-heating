@@ -34,6 +34,22 @@ This code switches a boiler. Before you connect it to yours:
 
 The **[architecture page](https://brynvp.github.io/follow-me-heating/architecture.html)** shows all of this in three diagrams, including the kit. Click a situation to follow it through the system. The page is also in this repository as `architecture.html`.
 
+## What it looks like
+
+These are pictures of the dashboard in my own house. The version you get is `dashboard.yaml`. It has the same pages, without my electric bedroom panel, and some names are a little different.
+
+**The overview.** Every room with its temperature, target and reason, the boost buttons, the last 24 hours and the gas used. The shaded bands show when the boiler was burning.
+
+![Overview page with all rooms, boosts, a 24-hour chart and gas use](images/dashboard-overview.png)
+
+**One room over two days.** The dotted line is the target. In the office it goes up when I walk in and down when I leave. On the second day the doors were open for most of the afternoon, so the target dropped to 15°C until I shut them.
+
+![Office page with a 48-hour chart of temperature, target and heating](images/dashboard-office.png)
+
+**Health.** The six alarms, whether every valve follows its room thermometer, the boiler readings and the batteries.
+
+![Health page with alarms, valve check, boiler readings and batteries](images/dashboard-health.png)
+
 ## The kit
 
 This is what I use in my house. Other brands work too, as long as they do the same job.
